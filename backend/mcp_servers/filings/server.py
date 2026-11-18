@@ -33,6 +33,7 @@ async def vector_search(
     fiscal_year: int | None = None,
     quarter: int | None = None,
     k: int = 8,
+    rerank: bool = True,
 ) -> SearchResult:
     """Hybrid search (vector + full-text, reciprocal rank fusion, cross-encoder rerank when
     available) over ingested filings. Filter by NSE `symbol`, `doc_type`, Indian
@@ -55,7 +56,9 @@ async def vector_search(
             filters,
             k=max(1, min(k, 20)),
             candidates=s.rag_candidates,
-            reranker=deps.reranker(),
+            reranker=deps.reranker() if rerank else None,
+            rerank_pool=s.rerank_pool,
+            rerank_timeout_s=s.rerank_timeout_s,
         )
     except (SQLAlchemyError, OSError) as exc:
         raise _store_error(exc) from exc

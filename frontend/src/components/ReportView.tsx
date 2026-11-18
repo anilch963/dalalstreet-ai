@@ -1,4 +1,4 @@
-import { AlertTriangle, ExternalLink, Info } from "lucide-react";
+import { AlertTriangle, ExternalLink, Info, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 
 import { Markdown } from "@/components/Markdown";
@@ -52,6 +52,10 @@ export function ReportView({
 }) {
   const [showMetrics, setShowMetrics] = useState(false);
   const risk = report.risk as { score?: number; level?: string } | null | undefined;
+  const guard = report.guardrail as
+    | { passed: boolean; numbers_checked: number; numbers_verified: number; unverified?: string[] }
+    | null
+    | undefined;
   return (
     <Card>
       <CardHeader>
@@ -63,8 +67,19 @@ export function ReportView({
               risk: {risk.level} ({risk.score})
             </Badge>
           )}
-          {report.revision > 0 && (
-            <Badge variant="outline">fact-checked · rev {report.revision}</Badge>
+          {guard && (
+            <Badge
+              variant={guard.passed ? "success" : "destructive"}
+              title={
+                guard.unverified?.length
+                  ? `Not matched to source data: ${guard.unverified.join(", ")}`
+                  : "Every figure was matched to tool data"
+              }
+            >
+              <ShieldCheck />
+              fact-checked · {guard.numbers_verified}/{guard.numbers_checked} figures verified
+              {report.revision > 0 ? ` · rev ${report.revision}` : ""}
+            </Badge>
           )}
         </div>
         <CardDescription>

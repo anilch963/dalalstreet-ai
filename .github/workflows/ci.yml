@@ -27,6 +27,49 @@ jobs:
       - name: Tests
         run: uv run pytest -q
 
+  evals:
+    # Live-LLM evals gated by evals/thresholds.yaml. Runs on PRs when the
+    # OPENAI_API_KEY secret is configured; otherwise it reports and skips.
+    if: github.event_name == 'pull_request'
+    needs: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      CHECKPOINTER: memory
+      FILINGS_STORE: local
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for API key
+        id: key
+        run: |
+          if [ -z "$OPENAI_API_KEY" ]; then
+            echo "::notice::OPENAI_API_KEY secret not set - skipping live evals"
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: astral-sh/setup-uv@v6
+        if: steps.key.outputs.present == 'true'
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install (with evals group + reranker)
+        if: steps.key.outputs.present == 'true'
+        run: uv sync --frozen --group evals --extra rerank
+      - name: Run evals (fails below thresholds)
+        if: steps.key.outputs.present == 'true'
+        run: uv run --no-sync pytest ../evals -v
+      - name: Upload eval results
+        if: always() && steps.key.outputs.present == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-results
+          path: evals/results/
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

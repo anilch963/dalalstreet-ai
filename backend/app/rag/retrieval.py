@@ -39,7 +39,8 @@ async def hybrid_search(
     k: int = 8,
     candidates: int = 30,
     reranker: Reranker | None = None,
-    rerank_pool: int = 20,
+    rerank_pool: int = 8,
+    rerank_timeout_s: float = 6.0,
 ) -> SearchResult:
     [qvec] = await embedder.embed([query])
     vector, keyword = await asyncio.gather(
@@ -50,9 +51,16 @@ async def hybrid_search(
     method = "hybrid(vector+fts)+rrf"
     if reranker is not None and fused:
         pool = fused[:rerank_pool]
-        scores = await reranker.score(query, [h.content for h in pool])
-        for h, s in zip(pool, scores, strict=True):
-            h.rerank_score = round(s, 6)
-        fused = sorted(pool, key=lambda h: -(h.rerank_score or 0.0))
-        method += "+rerank"
+        try:
+            # Cross-encoder latency depends on hardware; never let it blow the agent budget.
+            scores = await asyncio.wait_for(
+                reranker.score(query, [h.content for h in pool]), timeout=rerank_timeout_s
+            )
+        except TimeoutError:
+            method += "+rerank_timeout"  # keep the RRF order
+        else:
+            for h, s in zip(pool, scores, strict=True):
+                h.rerank_score = round(s, 6)
+            fused = sorted(pool, key=lambda h: -(h.rerank_score or 0.0)) + fused[rerank_pool:]
+            method += "+rerank"
     return SearchResult(query=query, filters=filters, hits=fused[:k], method=method)

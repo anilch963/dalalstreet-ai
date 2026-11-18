@@ -74,13 +74,12 @@ async def recent_closes(symbols: list[str]) -> tuple[dict[str, list[ClosePoint]]
         closes = {}
     if len([s for s in symbols if len(closes.get(s, [])) >= 2]) < MIN_DB_COVERAGE * len(symbols):
         source = "provider_ohlcv" if not closes else "eod_ohlcv_db+provider_ohlcv"
-        start = now_ist().date() - timedelta(days=45)
         sem = asyncio.Semaphore(8)
 
         async def fetch(sym: str) -> None:
             async with sem:
                 try:
-                    series = await deps.provider().get_ohlcv(sym, start=start)
+                    series = await history(sym, 45)
                 except ProviderError:
                     return
             closes[sym] = [
@@ -90,6 +89,22 @@ async def recent_closes(symbols: list[str]) -> tuple[dict[str, list[ClosePoint]]
 
         await asyncio.gather(*(fetch(s) for s in symbols if len(closes.get(s, [])) < 2))
     return closes, source
+
+
+HISTORY_WINDOWS = (800, 1600, 3650)  # calendar days
+
+
+async def history(symbol: str, days: int, interval: Literal["1d", "1wk"] = "1d") -> OhlcvSeries:
+    """OHLCV for the last `days`, fetched in a canonical window and sliced locally, so
+    every tool asking for <= 800 days of a symbol shares ONE cached download."""
+    days = max(5, min(days, 3650))
+    window = next(w for w in HISTORY_WINDOWS if w >= days)
+    today = now_ist().date()
+    series = await deps.provider().get_ohlcv(
+        resolve(symbol), start=today - timedelta(days=window), interval=interval
+    )
+    start = today - timedelta(days=days)
+    return series.model_copy(update={"bars": [b for b in series.bars if b.date >= start]})
 
 
 def _chg(points: list[ClosePoint], back: int) -> float | None:
@@ -180,10 +195,8 @@ async def get_ohlcv(
 ) -> OhlcvSeries:
     """Daily (or weekly) OHLCV bars for the last `days` calendar days (5–3650)."""
     s = resolve(symbol)
-    days = max(5, min(days, 3650))
-    start = now_ist().date() - timedelta(days=days)
     try:
-        return await deps.provider().get_ohlcv(s, start=start, interval=interval)
+        return await history(s, days, interval)
     except SymbolNotFoundError as exc:
         raise ValueError(f"No data for {s!r}. Use symbol_lookup to find the NSE symbol.") from exc
 

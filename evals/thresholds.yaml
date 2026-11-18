@@ -1,2 +1,19 @@
-# Filled in Phase 5. CI fails if any metric is below its threshold.
-{}
+# CI fails when any metric is below its threshold (see evals/conftest.py).
+# Router (121 labelled queries)
+router_intent_accuracy: 0.85
+router_symbol_accuracy: 0.90
+router_entity_accuracy: 0.80   # sector / index on rows that specify one
+plan_precision: 0.85
+plan_recall: 0.85
+# Filings RAG (34 questions over the synthetic KALPA corpus)
+rag_retrieval_hit_rate: 0.85   # expected page among retrieved chunks
+rag_answer_correctness: 0.80   # expected facts present (or correct refusal)
+rag_citation_accuracy: 0.80    # cites the expected document page
+ragas_faithfulness: 0.80
+ragas_context_precision: 0.70
+# End-to-end reports (20 live queries)
+report_success_rate: 0.95
+report_intent_accuracy: 0.85
+report_required_agents_ok: 0.85
+report_numeric_accuracy: 0.95  # numbers in final reports matched to tool data
+report_compliance: 1.0         # no advice language + disclaimer, every report

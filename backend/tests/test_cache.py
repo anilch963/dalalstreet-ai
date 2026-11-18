@@ -84,3 +84,19 @@ async def test_l1_respects_ttl_and_size() -> None:
     assert await cache.get("a") is None and await cache.get("c") == "3"  # LRU evicted "a"
     cache._l1["c"] = (0.0, "3")  # expired
     assert await cache.get("c") is None
+
+
+async def test_single_flight_coalesces_concurrent_misses() -> None:
+    import asyncio
+
+    class SlowProvider(FakeProvider):
+        async def get_quote(self, symbol, exchange="NSE"):  # type: ignore[no-untyped-def]
+            await asyncio.sleep(0.05)
+            return await super().get_quote(symbol, exchange)
+
+    inner = SlowProvider({"TCS": make_bars(5)})
+    p = CachedMarketDataProvider(inner, RedisCache(FakeRedis()))
+    quotes = await asyncio.gather(*(p.get_quote("TCS") for _ in range(10)))
+    assert len({q.price for q in quotes}) == 1
+    assert len(inner.calls) == 1  # one upstream call for 10 concurrent requests
+    assert p.cache.inflight == {}

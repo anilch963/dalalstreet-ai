@@ -1,0 +1,23 @@
+# End-to-end report evals (live data + live LLM). `agents_ok`: agents that must succeed.
+# Compliance (no advice language, disclaimer present) is checked for every report.
+reports:
+  - {query: "Analyse TCS", intent: stock_deep_dive, agents_ok: [market_data, technical, fundamental]}
+  - {query: "Analyse Infosys", intent: stock_deep_dive, agents_ok: [market_data, technical, fundamental]}
+  - {query: "Analyse HDFC Bank", intent: stock_deep_dive, agents_ok: [market_data, technical]}
+  - {query: "Technical view on Reliance", intent: stock_technical, agents_ok: [market_data, technical]}
+  - {query: "Is Tata Steel in an uptrend on the daily chart?", intent: stock_technical, agents_ok: [technical]}
+  - {query: "How does ITC's P/E compare with its peers?", intent: stock_fundamental, agents_ok: [fundamental]}
+  - {query: "How strong is Asian Paints' balance sheet?", intent: stock_fundamental, agents_ok: [fundamental]}
+  - {query: "When are Wipro's next quarterly results?", intent: results_preview, agents_ok: [quarterly_results]}
+  - {query: "What did TCS management say about deal wins?", intent: filings_qa, agents_ok: [filings_rag]}
+  - {query: "How is the IT sector doing?", intent: sector_analysis, agents_ok: [sector]}
+  - {query: "How are banking stocks performing this month?", intent: sector_analysis, agents_ok: [sector]}
+  - {query: "How are pharma stocks doing?", intent: sector_analysis, agents_ok: [sector]}
+  - {query: "Why did NIFTY move today?", intent: index_move, agents_ok: [market_data, sector, global_macro]}
+  - {query: "What drove Bank Nifty this week?", intent: index_move, agents_ok: [market_data]}
+  - {query: "How will rising crude oil prices affect Indian markets?", intent: macro_geopolitics, agents_ok: [global_macro, geo_risk]}
+  - {query: "How do US tariffs affect Indian IT companies?", intent: macro_geopolitics, agents_ok: [global_macro]}
+  - {query: "What's the latest news on Reliance?", intent: news_sentiment, agents_ok: [india_news]}
+  - {query: "What is the news sentiment around Maruti?", intent: news_sentiment, agents_ok: []}
+  - {query: "What are FIIs doing this month?", intent: flows, agents_ok: []}
+  - {query: "Explain what the NIFTY 50 index is", intent: general, agents_ok: []}

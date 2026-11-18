@@ -88,12 +88,12 @@ class Deps:
         return self._embedder
 
     def reranker(self) -> Any:
-        if not self._reranker_loaded:
-            from app.rag.rerank import load_reranker
+        """Cross-encoder if loaded, else None (search falls back to RRF). Never blocks."""
+        if self._reranker_loaded:
+            return self._reranker
+        from app.rag.rerank import start_reranker
 
-            self._reranker = load_reranker(get_settings().reranker_model)
-            self._reranker_loaded = True
-        return self._reranker
+        return start_reranker(get_settings().reranker_model).ready()
 
     def answer_cache(self) -> Any:
         if self._answer_cache is None:

@@ -1,0 +1,39 @@
+# Questions over the SYNTHETIC KALPA corpus. `keywords`: all must appear in the answer
+# (commas ignored). `doc`/`page`: where the answer lives (1-based). `answerable: false`
+# means the correct behaviour is to say the filings do not cover it.
+questions:
+  - {q: "What was KALPA's revenue in Q2 FY27?", keywords: ["4812"], doc: call_q2, page: 1, reference: "Q2 FY27 revenue was 4,812 crore rupees."}
+  - {q: "How much did KALPA's revenue grow year on year in constant currency in Q2 FY27?", keywords: ["9.4"], doc: call_q2, page: 1, reference: "Revenue grew 9.4% year on year in constant currency."}
+  - {q: "What was KALPA's operating margin in Q2 FY27?", keywords: ["21.3"], doc: call_q2, page: 1, reference: "Operating margin was 21.3%."}
+  - {q: "What was KALPA's net profit in Q2 FY27?", keywords: ["702"], doc: call_q2, page: 1, reference: "Net profit was 702 crore rupees."}
+  - {q: "Who is KALPA's CEO?", keywords: ["Meera Iyer"], doc: call_q2, page: 1, reference: "The CEO is Meera Iyer."}
+  - {q: "What did KALPA management say about deal wins in Q2 FY27?", keywords: ["1.42"], doc: call_q2, page: 2, reference: "Deal wins had a total contract value of US$1.42 billion including two large deals."}
+  - {q: "Which large deals did KALPA win in Q2 FY27?", keywords: ["retailer", "insurer"], doc: call_q2, page: 2, reference: "A cloud migration for a European retailer and claims modernisation for a US health insurer."}
+  - {q: "What was KALPA's book-to-bill ratio?", keywords: ["1.3"], doc: call_q2, page: 2, reference: "Book-to-bill was 1.3."}
+  - {q: "In which vertical is KALPA's pipeline strongest?", keywords: ["BFSI"], doc: call_q2, page: 2, reference: "The pipeline is strongest in BFSI."}
+  - {q: "What was KALPA's closing headcount in Q2 FY27?", keywords: ["61250"], doc: call_q2, page: 3, reference: "Closing headcount was 61,250."}
+  - {q: "What is KALPA's attrition rate?", keywords: ["12.1"], doc: call_q2, page: 3, reference: "LTM attrition fell to 12.1%."}
+  - {q: "What was KALPA's utilisation?", keywords: ["86.5"], doc: call_q2, page: 3, reference: "Utilisation was 86.5%."}
+  - {q: "How many freshers does KALPA plan to hire in FY27?", keywords: ["4000"], doc: call_q2, page: 3, reference: "KALPA plans to hire 4,000 freshers in FY27."}
+  - {q: "What revenue growth guidance did KALPA give for FY27?", keywords: ["8", "10"], doc: call_q2, page: 4, reference: "FY27 revenue growth of 8% to 10% in constant currency."}
+  - {q: "What operating margin band is KALPA targeting?", keywords: ["20", "22"], doc: call_q2, page: 4, reference: "An operating margin band of 20% to 22%."}
+  - {q: "What risks did KALPA management highlight on the earnings call?", keywords: ["tariff"], doc: call_q2, page: 4, reference: "US tariffs on services and weak discretionary spending in manufacturing."}
+  - {q: "What interim dividend did KALPA declare?", keywords: ["14"], doc: call_q2, page: 4, reference: "An interim dividend of 14 rupees per share."}
+  - {q: "What was KALPA's revenue in FY26?", keywords: ["17960"], doc: ar_fy26, page: 1, reference: "FY26 revenue was 17,960 crore rupees."}
+  - {q: "What was KALPA's EPS for FY26?", keywords: ["41.2"], doc: ar_fy26, page: 1, reference: "EPS was 41.2 rupees."}
+  - {q: "How much capex did KALPA spend in FY26 and on what?", keywords: ["540", "data centre"], doc: ar_fy26, page: 2, reference: "540 crore rupees mainly on data centres in Pune and Hyderabad."}
+  - {q: "What were the size and price of KALPA's buyback?", keywords: ["1500", "1850"], doc: ar_fy26, page: 2, reference: "A buyback of 1,500 crore rupees at 1,850 rupees per share."}
+  - {q: "What was KALPA's dividend payout ratio in FY26?", keywords: ["72"], doc: ar_fy26, page: 2, reference: "The payout ratio was 72%."}
+  - {q: "What share of KALPA's revenue comes from BFSI?", keywords: ["34"], doc: ar_fy26, page: 3, reference: "BFSI contributed 34% of revenue."}
+  - {q: "How much revenue does KALPA's largest client contribute?", keywords: ["6.2"], doc: ar_fy26, page: 3, reference: "The largest client contributed 6.2% of revenue."}
+  - {q: "What key risks did KALPA's board identify?", keywords: ["cyber"], doc: ar_fy26, page: 4, reference: "Currency volatility, cybersecurity and talent retention."}
+  - {q: "By when does KALPA target net zero emissions?", keywords: ["2032"], doc: ar_fy26, page: 4, reference: "Net zero by 2032."}
+  - {q: "What share of KALPA's electricity comes from renewable sources?", keywords: ["64"], doc: ar_fy26, page: 4, reference: "Renewables supplied 64% of electricity."}
+  - {q: "What share of KALPA's revenue comes from North America?", keywords: ["52"], doc: ip_q2, page: 1, reference: "North America is 52% of revenue."}
+  - {q: "How many active generative AI projects does KALPA have?", keywords: ["410"], doc: ip_q2, page: 2, reference: "410 active generative AI projects."}
+  - {q: "What is the name of KALPA's AI platform?", keywords: ["Sutra"], doc: ip_q2, page: 2, reference: "The AI platform is named Sutra."}
+  - {q: "How many KALPA clients bring in over US$1 million?", keywords: ["412"], doc: ip_q2, page: 3, reference: "412 clients with revenue over US$1 million."}
+  - {q: "What were KALPA's days sales outstanding?", keywords: ["68"], doc: ip_q2, page: 3, reference: "DSO was 68 days."}
+  - {q: "How much cash and investments does KALPA hold?", keywords: ["6940"], doc: ip_q2, page: 3, reference: "Cash and investments of 6,940 crore rupees."}
+  - {q: "What did KALPA say about its cryptocurrency mining business?", keywords: [], doc: null, page: null, answerable: false, reference: "The filings do not mention cryptocurrency mining."}
+  - {q: "What is KALPA's plan for a stock split?", keywords: [], doc: null, page: null, answerable: false, reference: "The filings do not mention a stock split."}

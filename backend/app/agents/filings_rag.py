@@ -66,6 +66,7 @@ async def run(inputs: dict[str, Any], deps: AgentDeps) -> Finding:
     )
     hits: list[dict[str, Any]] = (res or {}).get("hits", [])
     hits = await _with_latest_period(tb, evidence, question, symbol, hits)
+    evidence["sources"] = hits  # the exact, ordered sources the answer was generated from
     if not hits:
         err = (
             evidence.get("search", {}).get("error")
@@ -146,7 +147,8 @@ async def _with_latest_period(
     hits: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
     """If the question names no period, make sure the newest filed period is represented
-    (relevance ranking alone can favour an older but wordier document). Newest first."""
+    (relevance ranking alone can miss it). Sources stay in relevance order; each carries
+    its period, and the prompt asks the model to lead with the most recent one."""
     if not symbol or PERIOD_IN_QUESTION.search(question):
         return hits
     docs = await call_tool(tb, evidence, "documents", "list_documents", {"symbol": symbol})
@@ -154,15 +156,22 @@ async def _with_latest_period(
     if not periods:
         return hits
     fy, q = max(periods)
-    args: dict[str, Any] = {"query": question, "symbol": symbol, "k": LATEST_K, "fiscal_year": fy}
+    # Coverage top-up only: skip the (CPU-heavy) cross-encoder for this second search.
+    args: dict[str, Any] = {
+        "query": question,
+        "symbol": symbol,
+        "k": LATEST_K,
+        "fiscal_year": fy,
+        "rerank": False,
+    }
     if q:
         args["quarter"] = q
     latest = await call_tool(tb, evidence, "search_latest", "vector_search", args)
+    # Keep relevance order; append latest-period hits that the main search missed.
     merged: dict[int, dict[str, Any]] = {}
-    for h in [*(latest or {}).get("hits", []), *hits]:
+    for h in [*hits, *(latest or {}).get("hits", [])]:
         merged.setdefault(h["chunk_id"], h)
-    ordered = sorted(merged.values(), key=_period_key, reverse=True)  # stable: keeps rank
-    return ordered[: K + LATEST_K]
+    return list(merged.values())[: K + LATEST_K]
 
 
 def _finding(ans: FilingsAnswer, evidence: dict[str, Any]) -> Finding:

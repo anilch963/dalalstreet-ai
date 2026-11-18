@@ -1,0 +1,121 @@
+{"query": "Analyse HDFC Bank", "intent": "stock_deep_dive", "symbols": ["HDFCBANK"]}
+{"query": "Give me a complete analysis of ICICI Bank", "intent": "stock_deep_dive", "symbols": ["ICICIBANK"]}
+{"query": "Full research report on Airtel stock", "intent": "stock_deep_dive", "symbols": ["BHARTIARTL"]}
+{"query": "Analyse Maruti", "intent": "stock_deep_dive", "symbols": ["MARUTI"]}
+{"query": "Give me a complete analysis of Sun Pharma", "intent": "stock_deep_dive", "symbols": ["SUNPHARMA"]}
+{"query": "Full research report on L&T stock", "intent": "stock_deep_dive", "symbols": ["LT"]}
+{"query": "Analyse Tata Steel", "intent": "stock_deep_dive", "symbols": ["TATASTEEL"]}
+{"query": "Give me a complete analysis of ITC", "intent": "stock_deep_dive", "symbols": ["ITC"]}
+{"query": "Full research report on Wipro stock", "intent": "stock_deep_dive", "symbols": ["WIPRO"]}
+{"query": "Analyse Asian Paints", "intent": "stock_deep_dive", "symbols": ["ASIANPAINT"]}
+{"query": "Give me a complete analysis of SBI", "intent": "stock_deep_dive", "symbols": ["SBIN"]}
+{"query": "Full research report on TCS stock", "intent": "stock_deep_dive", "symbols": ["TCS"]}
+{"query": "Analyse Infosys", "intent": "stock_deep_dive", "symbols": ["INFY"]}
+{"query": "Give me a complete analysis of Reliance", "intent": "stock_deep_dive", "symbols": ["RELIANCE"]}
+{"query": "What is the RSI of HDFC Bank?", "intent": "stock_technical", "symbols": ["HDFCBANK"]}
+{"query": "Is ICICI Bank trading above its 200-day moving average?", "intent": "stock_technical", "symbols": ["ICICIBANK"]}
+{"query": "Support and resistance levels for Airtel", "intent": "stock_technical", "symbols": ["BHARTIARTL"]}
+{"query": "Is Maruti in an uptrend on the daily chart?", "intent": "stock_technical", "symbols": ["MARUTI"]}
+{"query": "What is the RSI of Sun Pharma?", "intent": "stock_technical", "symbols": ["SUNPHARMA"]}
+{"query": "Is L&T trading above its 200-day moving average?", "intent": "stock_technical", "symbols": ["LT"]}
+{"query": "Support and resistance levels for Tata Steel", "intent": "stock_technical", "symbols": ["TATASTEEL"]}
+{"query": "Is ITC in an uptrend on the daily chart?", "intent": "stock_technical", "symbols": ["ITC"]}
+{"query": "What is the RSI of Wipro?", "intent": "stock_technical", "symbols": ["WIPRO"]}
+{"query": "Is Asian Paints trading above its 200-day moving average?", "intent": "stock_technical", "symbols": ["ASIANPAINT"]}
+{"query": "Support and resistance levels for SBI", "intent": "stock_technical", "symbols": ["SBIN"]}
+{"query": "Is TCS in an uptrend on the daily chart?", "intent": "stock_technical", "symbols": ["TCS"]}
+{"query": "What is the RSI of Infosys?", "intent": "stock_technical", "symbols": ["INFY"]}
+{"query": "Is Reliance trading above its 200-day moving average?", "intent": "stock_technical", "symbols": ["RELIANCE"]}
+{"query": "How does HDFC Bank's P/E compare with its peers?", "intent": "stock_fundamental", "symbols": ["HDFCBANK"]}
+{"query": "How strong is ICICI Bank's balance sheet?", "intent": "stock_fundamental", "symbols": ["ICICIBANK"]}
+{"query": "What are Airtel's return on equity and margins?", "intent": "stock_fundamental", "symbols": ["BHARTIARTL"]}
+{"query": "How does Maruti's P/E compare with its peers?", "intent": "stock_fundamental", "symbols": ["MARUTI"]}
+{"query": "How strong is Sun Pharma's balance sheet?", "intent": "stock_fundamental", "symbols": ["SUNPHARMA"]}
+{"query": "What are L&T's return on equity and margins?", "intent": "stock_fundamental", "symbols": ["LT"]}
+{"query": "How does Tata Steel's P/E compare with its peers?", "intent": "stock_fundamental", "symbols": ["TATASTEEL"]}
+{"query": "How strong is ITC's balance sheet?", "intent": "stock_fundamental", "symbols": ["ITC"]}
+{"query": "What are Wipro's return on equity and margins?", "intent": "stock_fundamental", "symbols": ["WIPRO"]}
+{"query": "How does Asian Paints's P/E compare with its peers?", "intent": "stock_fundamental", "symbols": ["ASIANPAINT"]}
+{"query": "How strong is SBI's balance sheet?", "intent": "stock_fundamental", "symbols": ["SBIN"]}
+{"query": "What are TCS's return on equity and margins?", "intent": "stock_fundamental", "symbols": ["TCS"]}
+{"query": "How does Infosys's P/E compare with its peers?", "intent": "stock_fundamental", "symbols": ["INFY"]}
+{"query": "How strong is Reliance's balance sheet?", "intent": "stock_fundamental", "symbols": ["RELIANCE"]}
+{"query": "When are HDFC Bank's next quarterly results?", "intent": "results_preview", "symbols": ["HDFCBANK"]}
+{"query": "What should we watch in ICICI Bank's upcoming quarterly results?", "intent": "results_preview", "symbols": ["ICICIBANK"]}
+{"query": "When are Airtel's next quarterly results?", "intent": "results_preview", "symbols": ["BHARTIARTL"]}
+{"query": "What should we watch in Maruti's upcoming quarterly results?", "intent": "results_preview", "symbols": ["MARUTI"]}
+{"query": "When are Sun Pharma's next quarterly results?", "intent": "results_preview", "symbols": ["SUNPHARMA"]}
+{"query": "What should we watch in L&T's upcoming quarterly results?", "intent": "results_preview", "symbols": ["LT"]}
+{"query": "When are Tata Steel's next quarterly results?", "intent": "results_preview", "symbols": ["TATASTEEL"]}
+{"query": "What should we watch in ITC's upcoming quarterly results?", "intent": "results_preview", "symbols": ["ITC"]}
+{"query": "When are Wipro's next quarterly results?", "intent": "results_preview", "symbols": ["WIPRO"]}
+{"query": "What should we watch in Asian Paints's upcoming quarterly results?", "intent": "results_preview", "symbols": ["ASIANPAINT"]}
+{"query": "When are SBI's next quarterly results?", "intent": "results_preview", "symbols": ["SBIN"]}
+{"query": "What should we watch in TCS's upcoming quarterly results?", "intent": "results_preview", "symbols": ["TCS"]}
+{"query": "When are Infosys's next quarterly results?", "intent": "results_preview", "symbols": ["INFY"]}
+{"query": "What should we watch in Reliance's upcoming quarterly results?", "intent": "results_preview", "symbols": ["RELIANCE"]}
+{"query": "What did HDFC Bank management say about margins on the earnings call?", "intent": "filings_qa", "symbols": ["HDFCBANK"]}
+{"query": "What does ICICI Bank's annual report say about capital expenditure?", "intent": "filings_qa", "symbols": ["ICICIBANK"]}
+{"query": "What did Airtel management say about margins on the earnings call?", "intent": "filings_qa", "symbols": ["BHARTIARTL"]}
+{"query": "What does Maruti's annual report say about capital expenditure?", "intent": "filings_qa", "symbols": ["MARUTI"]}
+{"query": "What did Sun Pharma management say about margins on the earnings call?", "intent": "filings_qa", "symbols": ["SUNPHARMA"]}
+{"query": "What does L&T's annual report say about capital expenditure?", "intent": "filings_qa", "symbols": ["LT"]}
+{"query": "What did Tata Steel management say about margins on the earnings call?", "intent": "filings_qa", "symbols": ["TATASTEEL"]}
+{"query": "What does ITC's annual report say about capital expenditure?", "intent": "filings_qa", "symbols": ["ITC"]}
+{"query": "What did Wipro management say about margins on the earnings call?", "intent": "filings_qa", "symbols": ["WIPRO"]}
+{"query": "What does Asian Paints's annual report say about capital expenditure?", "intent": "filings_qa", "symbols": ["ASIANPAINT"]}
+{"query": "What did SBI management say about margins on the earnings call?", "intent": "filings_qa", "symbols": ["SBIN"]}
+{"query": "What does TCS's annual report say about capital expenditure?", "intent": "filings_qa", "symbols": ["TCS"]}
+{"query": "What did Infosys management say about margins on the earnings call?", "intent": "filings_qa", "symbols": ["INFY"]}
+{"query": "What does Reliance's annual report say about capital expenditure?", "intent": "filings_qa", "symbols": ["RELIANCE"]}
+{"query": "What's the latest news on HDFC Bank?", "intent": "news_sentiment", "symbols": ["HDFCBANK"]}
+{"query": "What is the news sentiment around ICICI Bank this week?", "intent": "news_sentiment", "symbols": ["ICICIBANK"]}
+{"query": "What's the latest news on Airtel?", "intent": "news_sentiment", "symbols": ["BHARTIARTL"]}
+{"query": "What is the news sentiment around Maruti this week?", "intent": "news_sentiment", "symbols": ["MARUTI"]}
+{"query": "What's the latest news on Sun Pharma?", "intent": "news_sentiment", "symbols": ["SUNPHARMA"]}
+{"query": "What is the news sentiment around L&T this week?", "intent": "news_sentiment", "symbols": ["LT"]}
+{"query": "What's the latest news on Tata Steel?", "intent": "news_sentiment", "symbols": ["TATASTEEL"]}
+{"query": "What is the news sentiment around ITC this week?", "intent": "news_sentiment", "symbols": ["ITC"]}
+{"query": "What's the latest news on Wipro?", "intent": "news_sentiment", "symbols": ["WIPRO"]}
+{"query": "What is the news sentiment around Asian Paints this week?", "intent": "news_sentiment", "symbols": ["ASIANPAINT"]}
+{"query": "What's the latest news on SBI?", "intent": "news_sentiment", "symbols": ["SBIN"]}
+{"query": "What is the news sentiment around TCS this week?", "intent": "news_sentiment", "symbols": ["TCS"]}
+{"query": "What's the latest news on Infosys?", "intent": "news_sentiment", "symbols": ["INFY"]}
+{"query": "What is the news sentiment around Reliance this week?", "intent": "news_sentiment", "symbols": ["RELIANCE"]}
+{"query": "Alert me if HDFC Bank falls 5% in a day", "intent": "alert_setup", "symbols": ["HDFCBANK"]}
+{"query": "Notify me when ICICI Bank's RSI drops below 30", "intent": "alert_setup", "symbols": ["ICICIBANK"]}
+{"query": "Alert me if Airtel falls 5% in a day", "intent": "alert_setup", "symbols": ["BHARTIARTL"]}
+{"query": "Notify me when Maruti's RSI drops below 30", "intent": "alert_setup", "symbols": ["MARUTI"]}
+{"query": "Alert me if Sun Pharma falls 5% in a day", "intent": "alert_setup", "symbols": ["SUNPHARMA"]}
+{"query": "Notify me when L&T's RSI drops below 30", "intent": "alert_setup", "symbols": ["LT"]}
+{"query": "Alert me if Tata Steel falls 5% in a day", "intent": "alert_setup", "symbols": ["TATASTEEL"]}
+{"query": "Notify me when ITC's RSI drops below 30", "intent": "alert_setup", "symbols": ["ITC"]}
+{"query": "Alert me if Wipro falls 5% in a day", "intent": "alert_setup", "symbols": ["WIPRO"]}
+{"query": "Notify me when Asian Paints's RSI drops below 30", "intent": "alert_setup", "symbols": ["ASIANPAINT"]}
+{"query": "Alert me if SBI falls 5% in a day", "intent": "alert_setup", "symbols": ["SBIN"]}
+{"query": "Notify me when TCS's RSI drops below 30", "intent": "alert_setup", "symbols": ["TCS"]}
+{"query": "Alert me if Infosys falls 5% in a day", "intent": "alert_setup", "symbols": ["INFY"]}
+{"query": "Notify me when Reliance's RSI drops below 30", "intent": "alert_setup", "symbols": ["RELIANCE"]}
+{"query": "How is the IT sector doing?", "intent": "sector_analysis", "symbols": [], "sector": "Information Technology"}
+{"query": "How are banking stocks performing this month?", "intent": "sector_analysis", "symbols": [], "sector": "Financial Services"}
+{"query": "What's the outlook for the pharma sector?", "intent": "sector_analysis", "symbols": [], "sector": "Healthcare"}
+{"query": "How have FMCG stocks done this week?", "intent": "sector_analysis", "symbols": [], "sector": "Fast Moving Consumer Goods"}
+{"query": "Is the auto sector outperforming the market?", "intent": "sector_analysis", "symbols": [], "sector": "Automobile and Auto Components"}
+{"query": "How are metal stocks doing?", "intent": "sector_analysis", "symbols": [], "sector": "Metals & Mining"}
+{"query": "Why did NIFTY move today?", "intent": "index_move", "symbols": [], "index": "NIFTY 50"}
+{"query": "Why is the Sensex down today?", "intent": "index_move", "symbols": [], "index": "SENSEX"}
+{"query": "What drove Bank Nifty this week?", "intent": "index_move", "symbols": [], "index": "BANK NIFTY"}
+{"query": "Why did the Indian stock market fall today?", "intent": "index_move", "symbols": []}
+{"query": "What are FIIs doing this month?", "intent": "flows", "symbols": []}
+{"query": "Show me FII and DII flows for the last week", "intent": "flows", "symbols": []}
+{"query": "Are foreign investors selling Indian equities?", "intent": "flows", "symbols": []}
+{"query": "Are DIIs still buying the dip?", "intent": "flows", "symbols": []}
+{"query": "How will rising crude oil prices affect Indian markets?", "intent": "macro_geopolitics", "symbols": []}
+{"query": "What does the US Fed rate decision mean for India?", "intent": "macro_geopolitics", "symbols": []}
+{"query": "What does the Middle East conflict mean for Indian stocks?", "intent": "macro_geopolitics", "symbols": []}
+{"query": "How does a weak rupee affect the Indian market?", "intent": "macro_geopolitics", "symbols": []}
+{"query": "What is the difference between NSE and BSE?", "intent": "general", "symbols": []}
+{"query": "Explain what the NIFTY 50 index is", "intent": "general", "symbols": []}
+{"query": "What are the NSE trading hours?", "intent": "general", "symbols": []}
+{"query": "What is a P/E ratio?", "intent": "general", "symbols": []}
+{"query": "Analyse HDFC", "intent": "stock_deep_dive", "symbols": ["HDFCBANK"], "expect_note": true}

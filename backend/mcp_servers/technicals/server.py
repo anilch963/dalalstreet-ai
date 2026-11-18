@@ -1,7 +1,5 @@
 """technicals-mcp (port 8102): indicators and support/resistance from daily bars."""
 
-from datetime import timedelta
-
 from app.analytics.indicators import IndicatorSnapshot
 from app.analytics.indicators import compute_indicators as _compute
 from app.analytics.levels import SupportResistance
@@ -10,8 +8,8 @@ from app.analytics.risk import RiskMetrics
 from app.analytics.risk import risk_metrics as _risk
 from app.core.market_calendar import is_market_open, now_ist
 from app.providers.base import Bar, SymbolNotFoundError
-from mcp_servers.common import create_server, deps
-from mcp_servers.market_data.server import resolve
+from mcp_servers.common import create_server
+from mcp_servers.market_data.server import history, resolve
 
 mcp = create_server(
     "technicals",
@@ -22,9 +20,8 @@ mcp = create_server(
 
 async def _bars(symbol: str, lookback_days: int) -> tuple[str, list[Bar]]:
     s = resolve(symbol)
-    start = now_ist().date() - timedelta(days=lookback_days)
     try:
-        series = await deps.provider().get_ohlcv(s, start=start)
+        series = await history(s, lookback_days)
     except SymbolNotFoundError as exc:
         raise ValueError(f"No data for {s!r}. Use symbol_lookup to find the NSE symbol.") from exc
     return s, series.bars
@@ -59,9 +56,7 @@ async def risk_metrics(symbol: str) -> RiskMetrics:
     volatility (%), beta and correlation vs NIFTY 50, and 1-year max drawdown (%)."""
     s, bars = await _bars(symbol, 400)
     try:
-        idx = await deps.provider().get_ohlcv(
-            "NIFTY50", start=bars[0].date if bars else now_ist().date()
-        )
+        idx = await history("NIFTY50", 400)
     except SymbolNotFoundError as exc:
         raise ValueError("NIFTY 50 history unavailable for beta") from exc
     return _risk(s, bars, idx.bars)

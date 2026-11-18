@@ -1,5 +1,6 @@
 """Redis-backed caching for async methods, with market-aware TTL policies."""
 
+import asyncio
 import functools
 import logging
 import time
@@ -48,6 +49,7 @@ class RedisCache:
         self.namespace = namespace
         self.cooldown_s = cooldown_s
         self._down_until = 0.0
+        self.inflight: dict[str, asyncio.Future[Any]] = {}
         self._l1: OrderedDict[str, tuple[float, str]] = OrderedDict()
         self._l1_size = l1_size
 
@@ -154,9 +156,22 @@ def cached(
             hit = await self.cache.get(key)
             if hit is not None:
                 return adapter.validate_json(hit)  # type: ignore[no-any-return]
-            result = await fn(self, *args, **kwargs)
-            await self.cache.set(key, adapter.dump_json(result).decode(), ttl())
-            return result
+            # Single-flight: concurrent misses for the same key share one upstream call
+            # (several agents ask for the same symbol at the same moment on a cold cache).
+            inflight = self.cache.inflight
+            task = inflight.get(key)
+            if task is None:
+
+                async def fetch() -> R:
+                    try:
+                        result = await fn(self, *args, **kwargs)
+                        await self.cache.set(key, adapter.dump_json(result).decode(), ttl())
+                        return result
+                    finally:
+                        inflight.pop(key, None)
+
+                task = inflight[key] = asyncio.ensure_future(fetch())
+            return await asyncio.shield(task)  # type: ignore[no-any-return]
 
         return wrapper
 

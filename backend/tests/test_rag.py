@@ -1,5 +1,6 @@
 import asyncio
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -177,3 +178,24 @@ async def test_manifest_ingest_local_and_url_with_dedupe(tmp_path: Path) -> None
     infy = next(d for d in docs if d.symbol == "INFY")
     assert infy.source_url == "https://ex.test/infy.pdf"
     assert await asyncio.to_thread(Path(infy.local_path or "").exists)
+
+
+async def test_slow_reranker_falls_back_to_rrf_order(tmp_path: Path) -> None:
+    class SlowReranker(ReverseReranker):
+        async def score(self, query: str, passages: Any) -> list[float]:
+            await asyncio.sleep(1)
+            return await super().score(query, passages)
+
+    store = await seeded_store(tmp_path)
+    plain = await hybrid_search(store, HashEmbedder(), "deal wins", SearchFilters(), k=3)
+    slow = await hybrid_search(
+        store,
+        HashEmbedder(),
+        "deal wins",
+        SearchFilters(),
+        k=3,
+        reranker=SlowReranker(),
+        rerank_timeout_s=0.05,
+    )
+    assert slow.method.endswith("+rerank_timeout")
+    assert [h.chunk_id for h in slow.hits] == [h.chunk_id for h in plain.hits]

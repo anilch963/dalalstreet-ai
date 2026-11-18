@@ -35,3 +35,6 @@ Thumbs.db
 
 # Local dev filings index (embeddings)
 data/filings/index/
+
+# Eval run artifacts
+evals/results/

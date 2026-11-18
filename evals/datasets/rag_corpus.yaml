@@ -1,0 +1,67 @@
+# SYNTHETIC evaluation corpus. "Kalpavriksha Software Ltd" (KALPA) is a FICTIONAL company;
+# every fact below is invented for testing retrieval and citation quality only.
+symbol: KALPA
+documents:
+  - key: call_q2
+    title: KALPA Q2 FY27 Earnings Call Transcript (synthetic)
+    doc_type: concall_transcript
+    fiscal_year: 2027
+    quarter: 2
+    pages:
+      - >-
+        Synthetic document for evaluation. Opening remarks by the Chief Executive Officer,
+        Meera Iyer. Revenue for the quarter was 4,812 crore rupees, up 9.4% year on year in
+        constant currency. Operating margin was 21.3%, an improvement of 60 basis points
+        quarter on quarter. Net profit for the quarter was 702 crore rupees.
+      - >-
+        Deal momentum. Total contract value of deal wins in the quarter was US$1.42 billion.
+        This included two large deals of over 100 million dollars each: a cloud migration
+        programme for a European retailer and a claims modernisation programme for a US
+        health insurer. Book-to-bill was 1.3. The pipeline is strongest in BFSI.
+      - >-
+        People. Closing headcount was 61,250, a net addition of 1,140 employees. Attrition on
+        a last-twelve-months basis fell to 12.1% from 13.4%. Utilisation was 86.5%. We plan to
+        hire 4,000 freshers in FY27.
+      - >-
+        Outlook. Management expects FY27 revenue growth of 8% to 10% in constant currency and
+        an operating margin band of 20% to 22%. Key risks are proposed US tariffs on services
+        and weak discretionary spending in the manufacturing vertical. The board declared an
+        interim dividend of 14 rupees per share.
+  - key: ar_fy26
+    title: KALPA Annual Report FY26 (synthetic)
+    doc_type: annual_report
+    fiscal_year: 2026
+    pages:
+      - >-
+        Synthetic document for evaluation. Letter from the Chairman. In FY26 revenue was
+        17,960 crore rupees, a growth of 7.8%. Net profit was 2,610 crore rupees and earnings
+        per share were 41.2 rupees.
+      - >-
+        Capital allocation. Capital expenditure was 540 crore rupees, mainly for new data
+        centres in Pune and Hyderabad. Total dividend for the year was 38 rupees per share, a
+        payout ratio of 72%. The company completed a share buyback of 1,500 crore rupees at
+        1,850 rupees per share.
+      - >-
+        Segment mix. BFSI contributed 34% of revenue, Retail 18%, Manufacturing 15%,
+        Healthcare 12%, Communications 11% and Others 10%. The largest client contributed
+        6.2% of revenue.
+      - >-
+        Risk and sustainability. The board identified currency volatility, cybersecurity and
+        talent retention as the key risks. Renewable sources supplied 64% of electricity used.
+        The company targets net zero emissions by 2032. Women make up 38% of the workforce.
+  - key: ip_q2
+    title: KALPA Investor Presentation Q2 FY27 (synthetic)
+    doc_type: investor_presentation
+    fiscal_year: 2027
+    quarter: 2
+    pages:
+      - >-
+        Synthetic document for evaluation. Revenue by geography: North America 52%, Europe
+        29%, India 11% and Rest of World 8%.
+      - >-
+        Artificial intelligence. KALPA has 410 active generative AI projects with clients. It
+        launched its AI platform named Sutra this quarter, and 18,000 employees are certified
+        in AI skills.
+      - >-
+        Client metrics. Clients with revenue over US$1 million number 412. Days sales
+        outstanding were 68 days. Cash and investments stood at 6,940 crore rupees.
