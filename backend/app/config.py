@@ -33,6 +33,37 @@ class Settings(BaseSettings):
     market_timezone: str = "Asia/Kolkata"
     health_check_timeout_s: float = 1.5
 
+    # --- Market data / ingestion ---
+    market_data_provider: Literal["yfinance"] = "yfinance"
+    price_backfill_years: int = 2
+    http_timeout_s: float = 20.0
+    # Honest feed-reader identity for RSS / news requests (some feeds 403 python-httpx).
+    http_user_agent: str = "DalalStreetAI/0.1 (RSS reader; educational research)"
+    # Honest, identifying User-Agent. One request per scheduled run, retries with backoff.
+    # NSE may refuse automated clients; the job then fails gracefully and data can be
+    # loaded with `python -m app.scripts.ingest fii-dii --csv <NSE report export>`.
+    nse_user_agent: str = "DalalStreetAI/0.1 (educational research; daily FII/DII summary)"
+    news_feeds: dict[str, str] = {
+        "et_markets": "https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms",
+        "moneycontrol": "https://www.moneycontrol.com/rss/marketreports.xml",
+        "business_standard": "https://www.business-standard.com/rss/markets-106.rss",
+    }
+
+    # --- Cache TTLs ---
+    quote_ttl_market_s: int = 15
+    quote_ttl_closed_s: int = 12 * 3600
+    global_ttl_s: int = 60
+    global_news_ttl_s: int = 600
+
+    # --- MCP servers (SSE) ---
+    mcp_host: str = "127.0.0.1"
+    mcp_servers: dict[str, str] = {
+        "market_data": "http://localhost:8101/sse",
+        "technicals": "http://localhost:8102/sse",
+        "flows": "http://localhost:8103/sse",
+        "news": "http://localhost:8104/sse",
+    }
+
 
 @lru_cache
 def get_settings() -> Settings:

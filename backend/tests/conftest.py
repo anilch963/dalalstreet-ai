@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from fastapi import Request
@@ -15,6 +16,16 @@ async def _ok(_: Request) -> None:
 
 async def _fail(_: Request) -> None:
     raise ConnectionError("unreachable")
+
+
+@pytest.fixture
+def mcp_deps() -> Iterator[Any]:
+    """MCP dependency container, reset after each test so fakes never leak."""
+    from mcp_servers.common import deps
+
+    deps.reset()
+    yield deps
+    deps.reset()
 
 
 @pytest.fixture

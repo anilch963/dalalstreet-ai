@@ -7,7 +7,9 @@ from redis.asyncio import Redis
 class RedisService:
     def __init__(self, url: str) -> None:
         # from_url does not connect; the pool connects on first command.
-        self.client: Redis = Redis.from_url(url, decode_responses=True)
+        self.client: Redis = Redis.from_url(
+            url, decode_responses=True, socket_connect_timeout=1, socket_timeout=5
+        )
 
     async def ping(self) -> bool:
         return bool(await self.client.ping())

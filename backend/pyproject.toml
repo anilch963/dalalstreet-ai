@@ -2,7 +2,7 @@
 name = "dalalstreet-ai"
 version = "0.1.0"
 description = "Multi-agent Indian stock analysis platform (backend)"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
@@ -17,6 +17,13 @@ dependencies = [
     "prometheus-client>=0.20",
     # Not in the stack list: IANA tz database for zoneinfo on Windows / slim images.
     "tzdata>=2024.1",
+    "yfinance>=1.8.0",
+    "pandas>=2.3.3",
+    "pandas-ta>=0.4.71b0",
+    "arq>=0.28.0",
+    "mcp>=1.30.0",
+    "langchain-mcp-adapters>=0.3.2",
+    "feedparser>=6.0.14",
 ]
 
 [dependency-groups]
@@ -38,17 +45,17 @@ asyncio_default_fixture_loop_scope = "function"
 
 [tool.black]
 line-length = 100
-target-version = ["py311"]
+target-version = ["py312"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "ASYNC", "SIM"]
 ignore = ["B008"]  # FastAPI Depends() in defaults
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.12"
 plugins = ["pydantic.mypy"]
 ignore_missing_imports = true
