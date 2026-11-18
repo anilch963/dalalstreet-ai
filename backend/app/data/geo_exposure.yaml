@@ -1,0 +1,99 @@
+# Regional & geopolitical exposure map used by the geo_risk agent.
+# region -> news query + which Indian sectors / NIFTY 50 symbols are exposed and why.
+# Sector names match NSE macro-sectors in app/data/nifty50.json.
+regions:
+  middle_east:
+    label: Middle East / Gulf tensions
+    query: Middle East Iran Israel Gulf oil supply Strait of Hormuz
+    channels: [crude oil price, shipping routes, Gulf remittances]
+    exposures:
+      - sector: Oil Gas & Consumable Fuels
+        symbols: [RELIANCE, ONGC]
+        direction: mixed
+        why: Crude spikes squeeze refining/marketing margins but lift upstream realisations.
+      - sector: Services
+        symbols: [INDIGO]
+        direction: headwind
+        why: Aviation turbine fuel is the largest airline cost.
+      - sector: Consumer Durables
+        symbols: [ASIANPAINT]
+        direction: headwind
+        why: Paints use crude-linked raw materials.
+  us_trade:
+    label: US tariffs, visas & trade policy
+    query: US tariffs India trade deal H-1B visa pharmaceutical tariffs
+    channels: [US revenue share, visa costs, export tariffs]
+    exposures:
+      - sector: Information Technology
+        symbols: [TCS, INFY, HCLTECH, WIPRO, TECHM]
+        direction: headwind
+        why: Large US revenue share and dependence on work visas.
+      - sector: Healthcare
+        symbols: [SUNPHARMA, DRREDDY, CIPLA]
+        direction: headwind
+        why: US generics exports are exposed to tariffs and FDA actions.
+  china:
+    label: China demand, supply chains & dumping
+    query: China economy stimulus steel exports dumping metals prices
+    channels: [metal prices, import competition, component supply]
+    exposures:
+      - sector: Metals & Mining
+        symbols: [TATASTEEL, JSWSTEEL, HINDALCO]
+        direction: mixed
+        why: Chinese demand and export dumping drive global steel/aluminium prices.
+      - sector: Automobile and Auto Components
+        symbols: [MARUTI, M&M, TMPV]
+        direction: headwind
+        why: Electronics and EV-battery component supply chains run through China.
+  monsoon:
+    label: Indian monsoon & rural demand
+    query: India monsoon rainfall IMD kharif sowing rural demand
+    channels: [rural income, food inflation, farm output]
+    exposures:
+      - sector: Fast Moving Consumer Goods
+        symbols: [HINDUNILVR, ITC, NESTLEIND, TATACONSUM]
+        direction: mixed
+        why: Rural volumes track farm incomes; a weak monsoon raises input costs.
+      - sector: Automobile and Auto Components
+        symbols: [M&M, BAJAJ-AUTO, EICHERMOT]
+        direction: mixed
+        why: Tractor and two-wheeler demand is rural-income driven.
+  us_rates:
+    label: US Fed, dollar & global rates
+    query: Federal Reserve interest rate decision US dollar Treasury yields emerging markets
+    channels: [FPI flows, rupee, cost of capital]
+    exposures:
+      - sector: Financial Services
+        symbols: [HDFCBANK, ICICIBANK, KOTAKBANK, AXISBANK, SBIN]
+        direction: mixed
+        why: Banks carry the largest FPI ownership; flows react to US yields.
+      - sector: Information Technology
+        symbols: [TCS, INFY]
+        direction: tailwind
+        why: A stronger dollar lifts rupee revenues of exporters.
+  russia_ukraine:
+    label: Russia–Ukraine war & sanctions
+    query: Russia Ukraine war sanctions oil gas prices India crude imports
+    channels: [discounted crude, commodity prices, sanctions risk]
+    exposures:
+      - sector: Oil Gas & Consumable Fuels
+        symbols: [RELIANCE, ONGC]
+        direction: mixed
+        why: Access to discounted Russian crude vs secondary-sanction risk.
+      - sector: Metals & Mining
+        symbols: [HINDALCO, TATASTEEL]
+        direction: mixed
+        why: Sanctions move global aluminium and coking-coal prices.
+  red_sea_shipping:
+    label: Red Sea & global shipping disruption
+    query: Red Sea shipping Houthi attacks freight rates Suez
+    channels: [freight costs, export transit times]
+    exposures:
+      - sector: Services
+        symbols: [ADANIPORTS]
+        direction: mixed
+        why: Port volumes and trans-shipment shift with route disruption.
+      - sector: Healthcare
+        symbols: [SUNPHARMA, CIPLA]
+        direction: headwind
+        why: Higher freight to Europe/US raises export costs.

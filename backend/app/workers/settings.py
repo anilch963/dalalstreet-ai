@@ -16,9 +16,11 @@ from app.core.logging import configure_logging
 from app.core.market_calendar import IST, is_trading_day, now_ist
 from app.db.session import create_engine, create_sessionmaker
 from app.ingest.fii_dii import ingest_fii_dii
+from app.ingest.fundamentals import ingest_fundamentals
 from app.ingest.news import SymbolTagger, ingest_news
 from app.ingest.prices import INDEX_SYMBOLS, ingest_prices
 from app.providers import build_provider
+from app.providers.fundamentals import YFinanceFundamentals
 from app.repositories.market import SqlMarketRepository
 
 logger = logging.getLogger(__name__)
@@ -31,6 +33,7 @@ async def startup(ctx: dict[str, Any]) -> None:
     ctx["engine"] = create_engine(settings.database_url)
     ctx["repo"] = SqlMarketRepository(create_sessionmaker(ctx["engine"]))
     ctx["provider"] = build_provider()  # uncached: ingestion always wants fresh data
+    ctx["fundamentals"] = YFinanceFundamentals()
     ctx["http"] = httpx.AsyncClient(
         timeout=settings.http_timeout_s,
         follow_redirects=True,
@@ -75,12 +78,20 @@ async def ingest_news_job(ctx: dict[str, Any]) -> dict[str, Any]:
     return {"status": "ok", **stats.model_dump()}
 
 
+async def ingest_fundamentals_job(ctx: dict[str, Any]) -> dict[str, Any]:
+    repo: SqlMarketRepository = ctx["repo"]
+    symbols = [s.symbol for s in await repo.list_symbols(index="NIFTY 50")]
+    stats = await ingest_fundamentals(ctx["fundamentals"], repo, symbols)
+    return {"status": "ok", **stats.model_dump()}
+
+
 class WorkerSettings:
-    functions = [ingest_prices_job, ingest_fii_dii_job, ingest_news_job]
+    functions = [ingest_prices_job, ingest_fii_dii_job, ingest_news_job, ingest_fundamentals_job]
     cron_jobs = [
         cron(ingest_prices_job, weekday=WEEKDAYS, hour=16, minute=0, timeout=1800),
         cron(ingest_fii_dii_job, weekday=WEEKDAYS, hour=18, minute=30, timeout=300),
         cron(ingest_news_job, minute=set(range(0, 60, 10)), timeout=300),
+        cron(ingest_fundamentals_job, weekday=WEEKDAYS, hour=7, minute=30, timeout=1800),
     ]
     on_startup = startup
     on_shutdown = shutdown

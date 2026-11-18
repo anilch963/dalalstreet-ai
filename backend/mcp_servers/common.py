@@ -16,6 +16,8 @@ from app.db.session import create_engine, create_sessionmaker
 from app.providers import build_provider
 from app.providers.base import MarketDataProvider
 from app.providers.cached import CachedMarketDataProvider
+from app.providers.fundamentals import FundamentalsProvider, YFinanceFundamentals
+from app.providers.fundamentals_cached import CachedFundamentals
 from app.repositories.market import MarketRepository, SqlMarketRepository
 from app.services.cache import RedisCache
 
@@ -43,6 +45,7 @@ class Deps:
         self._repo: MarketRepository | None = None
         self._cache: RedisCache | None = None
         self._http: httpx.AsyncClient | None = None
+        self._fundamentals: FundamentalsProvider | None = None
 
     def cache(self) -> RedisCache:
         if self._cache is None:
@@ -59,6 +62,11 @@ class Deps:
         if self._provider is None:
             self._provider = CachedMarketDataProvider(build_provider(), self.cache())
         return self._provider
+
+    def fundamentals(self) -> FundamentalsProvider:
+        if self._fundamentals is None:
+            self._fundamentals = CachedFundamentals(YFinanceFundamentals(), self.cache())
+        return self._fundamentals
 
     def repo(self) -> MarketRepository:
         if self._repo is None:

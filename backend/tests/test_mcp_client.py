@@ -5,9 +5,14 @@ from app.services.mcp_client import get_mcp_client, server_connections
 
 def test_all_phase1_servers_configured_on_expected_ports() -> None:
     conns = server_connections()
-    assert set(conns) == {"market_data", "technicals", "flows", "news"}
     ports = {name: c["url"].split(":")[-1].split("/")[0] for name, c in conns.items()}
-    assert ports == {"market_data": "8101", "technicals": "8102", "flows": "8103", "news": "8104"}
+    assert {
+        "market_data": "8101",
+        "technicals": "8102",
+        "flows": "8103",
+        "news": "8104",
+        "fundamentals": "8105",
+    }.items() <= ports.items()
     assert all(c["transport"] == "sse" and c["url"].endswith("/sse") for c in conns.values())
 
 

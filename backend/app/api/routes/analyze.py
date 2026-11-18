@@ -4,7 +4,7 @@ import logging
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel, Field
@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from app.api.deps import get_graph
 from app.graph.events import stream_analysis
 from app.models import Report
-from app.providers.base import normalize_symbol
+from app.providers.base import normalize_index, normalize_symbol
 from app.schemas.common import Intent
 
 logger = logging.getLogger(__name__)
@@ -91,6 +91,44 @@ async def analyze_stock(
     inputs = base_inputs(body.question or f"Analyse {symbol}")
     inputs.update(forced_intent=Intent.STOCK_DEEP_DIVE.value, forced_symbols=[symbol])
     return stream(request, graph, inputs, body.thread_id, "stock")
+
+
+class AnalyzeSectorRequest(BaseModel):
+    sector: str = Field(min_length=2, max_length=80)
+    question: str | None = Field(None, max_length=1000)
+    thread_id: str | None = Field(None, max_length=100)
+
+
+class AnalyzeIndexRequest(BaseModel):
+    index: str = Field("NIFTY 50", min_length=2, max_length=30)
+    question: str | None = Field(None, max_length=1000)
+    thread_id: str | None = Field(None, max_length=100)
+
+
+@router.post("/analyze/sector")
+async def analyze_sector(
+    body: AnalyzeSectorRequest,
+    request: Request,
+    graph: CompiledStateGraph[Any, Any, Any, Any] = Depends(get_graph),
+) -> StreamingResponse:
+    inputs = base_inputs(body.question or f"How is the {body.sector} sector doing?")
+    inputs.update(forced_intent=Intent.SECTOR_ANALYSIS.value, forced_sector=body.sector)
+    return stream(request, graph, inputs, body.thread_id, "sector")
+
+
+@router.post("/analyze/index")
+async def analyze_index(
+    body: AnalyzeIndexRequest,
+    request: Request,
+    graph: CompiledStateGraph[Any, Any, Any, Any] = Depends(get_graph),
+) -> StreamingResponse:
+    try:
+        normalize_index(body.index)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    inputs = base_inputs(body.question or f"Why did {body.index} move today?")
+    inputs.update(forced_intent=Intent.INDEX_MOVE.value, forced_index=body.index)
+    return stream(request, graph, inputs, body.thread_id, "index")
 
 
 @router.post("/chat")

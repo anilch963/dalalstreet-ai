@@ -2,6 +2,7 @@
 
 from app.db.base import Base
 from app.models.content import AlertRule, NewsItem, Report
+from app.models.fundamentals import ResultsCalendarEvent
 from app.models.market import FiiDiiDaily, OhlcvDaily, QuarterlyResult
 from app.models.symbol import Symbol
 from app.models.user import User
@@ -15,6 +16,7 @@ __all__ = [
     "OhlcvDaily",
     "QuarterlyResult",
     "Report",
+    "ResultsCalendarEvent",
     "Symbol",
     "User",
     "Watchlist",

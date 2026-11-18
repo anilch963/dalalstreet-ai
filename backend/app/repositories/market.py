@@ -14,8 +14,16 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.models import FiiDiiDaily, NewsItem, OhlcvDaily, Symbol
+from app.models import (
+    FiiDiiDaily,
+    NewsItem,
+    OhlcvDaily,
+    QuarterlyResult,
+    ResultsCalendarEvent,
+    Symbol,
+)
 from app.providers.base import Bar
+from app.providers.fundamentals import CalendarEvent, QuarterlyResults
 
 # --- DTOs ---------------------------------------------------------------------
 
@@ -78,8 +86,21 @@ class MarketRepository(Protocol):
     async def insert_news(self, items: Sequence[NewsRow]) -> int: ...
 
     async def search_news(
-        self, symbol: str | None, query: str | None, since: datetime, limit: int
+        self,
+        symbol: str | None,
+        query: str | None,
+        since: datetime,
+        limit: int,
+        any_symbols: Sequence[str] | None = None,
     ) -> list[NewsRow]: ...
+
+    async def upsert_quarterly(self, results: QuarterlyResults) -> int: ...
+
+    async def upsert_events(self, events: Sequence[CalendarEvent]) -> int: ...
+
+    async def events_between(
+        self, start: date, end: date, symbol: str | None = None
+    ) -> list[CalendarEvent]: ...
 
 
 # --- SQL implementation -----------------------------------------------------------
@@ -213,12 +234,19 @@ class SqlMarketRepository:
         return len(inserted)
 
     async def search_news(
-        self, symbol: str | None, query: str | None, since: datetime, limit: int
+        self,
+        symbol: str | None,
+        query: str | None,
+        since: datetime,
+        limit: int,
+        any_symbols: Sequence[str] | None = None,
     ) -> list[NewsRow]:
         published = func.coalesce(NewsItem.published_at, NewsItem.created_at)
         stmt = select(NewsItem).where(published >= since)
         if symbol:
             stmt = stmt.where(NewsItem.symbols.contains([symbol]))
+        if any_symbols:
+            stmt = stmt.where(NewsItem.symbols.overlap(list(any_symbols)))
         if query:
             for term in query.split():
                 like = f"%{term}%"
@@ -235,6 +263,96 @@ class SqlMarketRepository:
                 source=r.source,
                 published_at=r.published_at,
                 symbols=list(r.symbols or []),
+            )
+            for r in rows
+        ]
+
+    async def upsert_quarterly(self, results: QuarterlyResults) -> int:
+        rows = [
+            {
+                "symbol": results.symbol,
+                "fiscal_year": q.fiscal_year,
+                "quarter": q.quarter,
+                "period_end": q.period_end,
+                "consolidated": results.consolidated,
+                "revenue": q.revenue_cr,
+                "ebitda": q.ebitda_cr,
+                "net_profit": q.net_profit_cr,
+                "eps": q.eps,
+                "source": results.source,
+            }
+            for q in results.quarters
+        ]
+        if not rows:
+            return 0
+        stmt = insert(QuarterlyResult).values(rows)
+        stmt = stmt.on_conflict_do_update(
+            constraint="uq_quarterly_results_symbol_period",
+            set_={
+                c: stmt.excluded[c]
+                for c in (
+                    "revenue",
+                    "ebitda",
+                    "net_profit",
+                    "eps",
+                    "fiscal_year",
+                    "quarter",
+                    "source",
+                )
+            },
+        )
+        async with self.sessionmaker() as s:
+            await s.execute(stmt)
+            await s.commit()
+        return len(rows)
+
+    async def upsert_events(self, events: Sequence[CalendarEvent]) -> int:
+        if not events:
+            return 0
+        rows = [
+            {
+                "symbol": e.symbol,
+                "event": e.event,
+                "event_date": e.event_date,
+                "details": e.model_dump(mode="json", exclude={"symbol", "event", "event_date"}),
+                "source": e.source,
+            }
+            for e in events
+        ]
+        stmt = insert(ResultsCalendarEvent).values(rows)
+        stmt = stmt.on_conflict_do_update(
+            constraint="uq_results_calendar_event",
+            set_={
+                "details": stmt.excluded.details,
+                "source": stmt.excluded.source,
+                "updated_at": func.now(),
+            },
+        )
+        async with self.sessionmaker() as s:
+            await s.execute(stmt)
+            await s.commit()
+        return len(rows)
+
+    async def events_between(
+        self, start: date, end: date, symbol: str | None = None
+    ) -> list[CalendarEvent]:
+        stmt = (
+            select(ResultsCalendarEvent)
+            .where(ResultsCalendarEvent.event_date.between(start, end))
+            .order_by(ResultsCalendarEvent.event_date, ResultsCalendarEvent.symbol)
+        )
+        if symbol:
+            stmt = stmt.where(ResultsCalendarEvent.symbol == symbol)
+        async with self.sessionmaker() as s:
+            rows = (await s.scalars(stmt)).all()
+        return [
+            CalendarEvent(
+                symbol=r.symbol,
+                event=r.event,  # type: ignore[arg-type]
+                event_date=r.event_date,
+                eps_estimate_avg=(r.details or {}).get("eps_estimate_avg"),
+                revenue_estimate_avg_cr=(r.details or {}).get("revenue_estimate_avg_cr"),
+                source=r.source,
             )
             for r in rows
         ]

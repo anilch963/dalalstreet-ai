@@ -15,6 +15,7 @@ from app.providers.base import (
     SymbolNotFoundError,
     normalize_index,
 )
+from app.providers.fundamentals import CalendarEvent, QuarterlyResults
 from app.repositories.market import ClosePoint, FiiDiiRow, NewsRow, SymbolInfo
 
 
@@ -146,6 +147,8 @@ class InMemoryRepo:
         }
         self.fii_dii_rows = {r.trade_date: r for r in fii_dii_rows}
         self.news: dict[str, NewsRow] = {n.url_hash: n for n in news}
+        self.quarterly: dict[str, QuarterlyResults] = {}
+        self.events: dict[tuple[str, str, date], CalendarEvent] = {}
 
     async def list_symbols(self, index: str | None = None) -> list[SymbolInfo]:
         return [s for s in self.symbols if index is None or index in s.index_membership]
@@ -179,13 +182,19 @@ class InMemoryRepo:
         return len(new)
 
     async def search_news(
-        self, symbol: str | None, query: str | None, since: datetime, limit: int
+        self,
+        symbol: str | None,
+        query: str | None,
+        since: datetime,
+        limit: int,
+        any_symbols: Sequence[str] | None = None,
     ) -> list[NewsRow]:
         rows = [
             n
             for n in self.news.values()
             if (n.published_at is None or n.published_at >= since)
             and (symbol is None or symbol in n.symbols)
+            and (not any_symbols or bool(set(any_symbols) & set(n.symbols)))
             and (
                 query is None
                 or all(t.lower() in f"{n.title} {n.summary or ''}".lower() for t in query.split())
@@ -193,3 +202,24 @@ class InMemoryRepo:
         ]
         rows.sort(key=lambda n: n.published_at or since, reverse=True)
         return rows[:limit]
+
+    async def upsert_quarterly(self, results: QuarterlyResults) -> int:
+        self.quarterly[results.symbol] = results
+        return len(results.quarters)
+
+    async def upsert_events(self, events: Sequence[CalendarEvent]) -> int:
+        for e in events:
+            self.events[(e.symbol, e.event, e.event_date)] = e
+        return len(events)
+
+    async def events_between(
+        self, start: date, end: date, symbol: str | None = None
+    ) -> list[CalendarEvent]:
+        return sorted(
+            (
+                e
+                for e in self.events.values()
+                if start <= e.event_date <= end and (symbol is None or e.symbol == symbol)
+            ),
+            key=lambda e: (e.event_date, e.symbol),
+        )

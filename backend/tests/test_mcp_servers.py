@@ -137,14 +137,31 @@ class DownRepo(InMemoryRepo):
         raise OSError("connection refused")
 
 
-async def test_db_outage_gives_actionable_error_and_lookup_still_works(mcp_deps: Any) -> None:
-    mcp_deps.override(repo=DownRepo())
+async def test_db_outage_flows_error_but_market_tools_fall_back(mcp_deps: Any) -> None:
+    bars = make_bars(30, start=datetime.now(UTC).date() - timedelta(days=45))
+    mcp_deps.override(
+        repo=DownRepo(),
+        provider=FakeProvider({"TCS": bars, "INFY": bars}),
+        cache=RedisCache(FakeRedis()),
+    )
     with pytest.raises(ToolError, match="Database unavailable"):
         await flows.call_tool("get_fii_dii", {})
-    with pytest.raises(ToolError, match="Database unavailable"):
-        await market.call_tool("get_market_breadth", {})
+    b = structured(await market.call_tool("get_market_breadth", {}))
+    assert b["source"] == "provider_ohlcv" and b["total"] == 2  # bundled NIFTY 50 list
+    assert len(b["missing"]) == 48
     matches = structured(await market.call_tool("symbol_lookup", {"query": "TCS"}))
     assert matches[0]["symbol"] == "TCS"  # bundled fallback
+
+
+async def test_sector_performance_groups_and_filters(deps: Any) -> None:
+    sp = structured(await market.call_tool("sector_performance", {}))
+    names = {s["sector"] for s in sp["sectors"]}
+    assert {"Energy", "Financial Services", "IT"} <= names
+    fin = next(s for s in sp["sectors"] if s["sector"] == "Financial Services")
+    assert [m["symbol"] for m in fin["members"]] == ["HDFCBANK"]
+    assert fin["members"][0]["change_1d_pct"] < 0 and fin["declines_1d"] == 1
+    it = structured(await market.call_tool("sector_performance", {"sector": "it"}))
+    assert [s["sector"] for s in it["sectors"]] == ["IT"]
 
 
 async def test_get_global_indices(deps: Any) -> None:
@@ -227,3 +244,46 @@ async def test_search_global_news_fetches_once_then_caches(deps: Any) -> None:
     r2 = structured(await news.call_tool("search_global_news", {"query": "crude oil"}))
     assert r1["count"] == 1 and r1["items"][0]["title"] == "Oil jumps on OPEC cut"
     assert r2 == r1 and hits == 1
+
+
+async def test_search_news_falls_back_to_live_feeds_when_db_down(mcp_deps: Any) -> None:
+    class NewsDown(InMemoryRepo):
+        async def search_news(self, *a: Any, **k: Any) -> list[NewsRow]:
+            raise OSError("db down")
+
+    now = datetime.now(UTC).strftime("%a, %d %b %Y %H:%M:%S +0000")
+    rss = (
+        '<?xml version="1.0"?><rss version="2.0"><channel>'
+        f"<item><title>Infosys bags large deal</title><link>https://n.test/i</link>"
+        f"<pubDate>{now}</pubDate></item>"
+        f"<item><title>Markets end flat</title><link>https://n.test/m</link>"
+        f"<pubDate>{now}</pubDate></item></channel></rss>"
+    )
+    mcp_deps.override(
+        repo=NewsDown(),
+        cache=RedisCache(FakeRedis()),
+        http=httpx.AsyncClient(
+            transport=httpx.MockTransport(lambda r: httpx.Response(200, text=rss))
+        ),
+    )
+    r = structured(await news.call_tool("search_news", {"symbol": "INFY"}))
+    assert r["source"] == "live_rss" and [i["title"] for i in r["items"]] == [
+        "Infosys bags large deal"
+    ]
+    assert r["items"][0]["symbols"] == ["INFY"]
+
+
+async def test_search_news_sector_filter_uses_constituent_tags(deps: Any) -> None:
+    repo = deps.repo()
+    repo.news["h3"] = NewsRow(
+        url_hash="h3",
+        url="https://x.test/3",
+        title="HDFC Bank NIM",
+        source="et",
+        published_at=datetime.now(UTC),
+        symbols=["HDFCBANK"],
+    )
+    r = structured(await news.call_tool("search_news", {"sector": "Financial Services"}))
+    assert [i["symbols"] for i in r["items"]] == [["HDFCBANK"]]
+    with pytest.raises(ToolError, match="Unknown sector"):
+        await news.call_tool("search_news", {"sector": "Space mining"})

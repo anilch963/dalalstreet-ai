@@ -67,6 +67,7 @@ class Settings(BaseSettings):
         "technicals": "http://localhost:8102/sse",
         "flows": "http://localhost:8103/sse",
         "news": "http://localhost:8104/sse",
+        "fundamentals": "http://localhost:8105/sse",
     }
 
 

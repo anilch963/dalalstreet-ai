@@ -222,8 +222,224 @@ def market_handlers(**overrides: Any) -> dict[str, Any]:
             symbol, bars, bars[-2]
         ).model_dump(mode="json"),
     }
+    handlers.update(phase3_handlers())
     handlers.update(overrides)
     return handlers
+
+
+def news_item(
+    i: int,
+    title: str,
+    days_ago: float = 1,
+    symbols: list[str] | None = None,
+    source: str = "et_markets",
+) -> dict[str, Any]:
+    from datetime import UTC, datetime
+
+    ts = datetime.now(UTC) - timedelta(days=days_ago)
+    return {
+        "url_hash": f"h{i}",
+        "url": f"https://news.test/{i}",
+        "title": title,
+        "summary": f"summary {i}",
+        "source": source,
+        "published_at": ts.isoformat(),
+        "symbols": symbols or [],
+    }
+
+
+NEWS = [
+    news_item(0, "TCS wins $2 billion deal from European bank", 1, ["TCS"]),
+    news_item(1, "IT stocks slide as US visa fee hike weighs", 2, ["TCS", "INFY"]),
+    news_item(2, "TCS Q2 profit beats estimates", 10, ["TCS"]),
+    news_item(3, "Sensex, Nifty end lower on FII selling", 0.5),
+]
+
+
+def phase3_handlers() -> dict[str, Any]:
+    def member(s, n, d, w, m):  # type: ignore[no-untyped-def]
+        return {
+            "symbol": s,
+            "name": n,
+            "close": 100.0,
+            "change_1d_pct": d,
+            "change_1w_pct": w,
+            "change_1m_pct": m,
+        }
+
+    it = {
+        "sector": "Information Technology",
+        "members": [
+            member("INFY", "Infosys", 1.2, 2.0, 4.0),
+            member("TCS", "TCS", -0.5, 1.0, -3.0),
+        ],
+        "avg_change_1d_pct": 0.35,
+        "avg_change_1w_pct": 1.5,
+        "avg_change_1m_pct": 0.5,
+        "advances_1d": 1,
+        "declines_1d": 1,
+    }
+    fin = {
+        "sector": "Financial Services",
+        "members": [member("HDFCBANK", "HDFC Bank", -1.0, -2.0, 1.0)],
+        "avg_change_1d_pct": -1.0,
+        "avg_change_1w_pct": -2.0,
+        "avg_change_1m_pct": 1.0,
+        "advances_1d": 0,
+        "declines_1d": 1,
+    }
+    sector_perf = {
+        "index": "NIFTY 50",
+        "as_of": "2026-11-18",
+        "index_avg_change_1d_pct": -0.2,
+        "index_avg_change_1w_pct": 0.4,
+        "index_avg_change_1m_pct": 0.9,
+        "sectors": [it, fin],
+        "missing": [],
+        "source": "fake",
+    }
+    fii_rows = [
+        {
+            "trade_date": f"2026-11-{18 - i:02d}",
+            "fii_buy": 10000.0,
+            "fii_sell": 12000.0,
+            "fii_net": -2000.0 + i * 100,
+            "dii_buy": 11000.0,
+            "dii_sell": 9000.0,
+            "dii_net": 2000.0,
+            "source": "nse",
+        }
+        for i in range(5)
+    ]
+    from app.analytics.flows import fii_dii_trend
+    from app.repositories.market import FiiDiiRow
+
+    trend = fii_dii_trend([FiiDiiRow(**r) for r in fii_rows], 30).model_dump(mode="json")
+
+    def ratios(s, pe):  # type: ignore[no-untyped-def]
+        return {
+            "symbol": s,
+            "as_of": "2026-11-18T00:00:00Z",
+            "pe_ttm": pe,
+            "pb": 7.3,
+            "roe_pct": 45.57,
+            "net_margin_pct": 18.22,
+            "market_cap_cr": 865012.34,
+            "dividend_yield_pct": 1.99,
+            "debt_to_equity": 9.83,
+            "source": "fake",
+        }
+
+    def quarter(lbl, pe, rev, np_):  # type: ignore[no-untyped-def]
+        return {
+            "period_end": pe,
+            "fiscal_year": 2027,
+            "quarter": 2,
+            "label": lbl,
+            "revenue_cr": rev,
+            "net_profit_cr": np_,
+            "net_margin_pct": round(np_ / rev * 100, 2),
+            "revenue_yoy_pct": None,
+            "revenue_qoq_pct": 1.26,
+            "eps": 38.4,
+        }
+
+    return {
+        "sector_performance": lambda index="NIFTY 50", sector=None: sector_perf,
+        "search_news": lambda symbol=None, query=None, sector=None, days=7, limit=20: {
+            "symbol": symbol,
+            "query": query,
+            "days": days,
+            "items": [n for n in NEWS if (symbol is None or symbol in n["symbols"])][:limit],
+            "count": 0,
+        },
+        "search_global_news": lambda query, days=3, limit=15: {
+            "symbol": None,
+            "query": query,
+            "days": days,
+            "count": 2,
+            "items": [
+                news_item(10, f"Global: {query[:20]} headline A", 1, source="google_news"),
+                news_item(11, f"Global: {query[:20]} headline B", 2, source="google_news"),
+            ],
+        },
+        "get_fii_dii": lambda days=10: {
+            "days_requested": days,
+            "days_available": 5,
+            "rows": fii_rows[:days],
+            "fii_net_total": -9000.0,
+            "dii_net_total": 10000.0,
+            "unit": "INR crore",
+        },
+        "fii_dii_trend": lambda days=30: trend,
+        "get_global_indices": lambda: [
+            {
+                "key": "brent",
+                "name": "Brent Crude",
+                "price": 91.78,
+                "previous_close": 93.14,
+                "change": -1.36,
+                "change_pct": -1.46,
+                "unit": "USD/bbl",
+                "trade_date": "2026-11-18",
+                "as_of": "x",
+                "source": "fake",
+            },
+            {
+                "key": "sp500",
+                "name": "S&P 500",
+                "price": 7340.53,
+                "previous_close": 7416.59,
+                "change": -76.06,
+                "change_pct": -1.026,
+                "unit": "points",
+                "trade_date": "2026-11-17",
+                "as_of": "x",
+                "source": "fake",
+            },
+        ],
+        "get_ratios": lambda symbol: ratios(symbol, 16.76),
+        "get_peers": lambda symbol, limit=5: {
+            "symbol": symbol,
+            "basis": "industry: IT Services",
+            "target": ratios(symbol, 16.76),
+            "peers": [ratios("INFY", 22.1)],
+            "peer_median": {"pe_ttm": 22.1, "pb": 7.3},
+            "unavailable": [],
+        },
+        "get_shareholding": lambda symbol: {
+            "symbol": symbol,
+            "promoter_or_insider_pct": 71.79,
+            "institutions_pct": 17.64,
+            "source": "fake",
+            "note": "n",
+        },
+        "get_quarterly_results": lambda symbol, quarters=8: {
+            "symbol": symbol,
+            "consolidated": True,
+            "source": "fake",
+            "quarters": [
+                quarter("Q2 FY27", "2026-09-30", 73188.0, 13884.0),
+                quarter("Q1 FY27", "2026-06-30", 72275.0, 13349.0),
+            ],
+        },
+        "results_calendar": lambda days_ahead=30, days_back=7, symbol=None: {
+            "start": "2026-11-01",
+            "end": "2027-02-01",
+            "symbol": symbol,
+            "source": "fake",
+            "events": [
+                {
+                    "symbol": symbol or "TCS",
+                    "event": "results",
+                    "event_date": "2027-01-09",
+                    "eps_estimate_avg": 40.1,
+                    "revenue_estimate_avg_cr": 75000.0,
+                    "source": "fake",
+                }
+            ],
+        },
+    }
 
 
 def tool_call(name: str, args: dict[str, Any], call_id: str) -> AIMessage:
@@ -240,3 +456,102 @@ def raises(exc: Exception) -> Callable[..., Any]:
 def last_human(messages: Any) -> str:
     msgs: list[BaseMessage] = messages if isinstance(messages, list) else messages.to_messages()
     return str(msgs[-1].content)
+
+
+def all_structured() -> Structured:
+    """Valid structured LLM outputs for every specialist schema."""
+    from app.schemas.fii_dii_flow import FlowAnalysis
+    from app.schemas.fundamental import FundamentalAnalysis, FundamentalReport
+    from app.schemas.geo_risk import GeoRiskLLM, RegionRiskLLM
+    from app.schemas.global_macro import MacroViewLLM
+    from app.schemas.india_news import HeadlinePick, NewsDigestLLM
+    from app.schemas.market_data import MarketDataAnalysis
+    from app.schemas.quarterly_results import ResultsAnalysis, ResultsReport
+    from app.schemas.sector import SectorAnalysis
+    from app.schemas.sentiment import HeadlineScore, SentimentScoresLLM
+    from app.schemas.technical import TechnicalAnalysis
+
+    return {
+        "MarketDataAnalysis": MarketDataAnalysis(price_action="up", summary="TCS rose."),
+        "TechnicalAnalysis": TechnicalAnalysis(
+            symbol="TCS", trend="uptrend", momentum="positive", key_levels="k", summary="Uptrend."
+        ),
+        "FundamentalReport": FundamentalReport(
+            analyses=[
+                FundamentalAnalysis(
+                    symbol="TCS",
+                    valuation_vs_peers="discount",
+                    profitability="strong",
+                    balance_sheet="strong",
+                    summary="P/E 16.76 vs peer median 22.1.",
+                )
+            ]
+        ),
+        "ResultsReport": ResultsReport(
+            analyses=[
+                ResultsAnalysis(
+                    symbol="TCS",
+                    latest_quarter="Q2 FY27",
+                    revenue_trend="improving",
+                    profit_trend="improving",
+                    margin_trend="stable",
+                    summary="Revenue 73188 cr.",
+                )
+            ]
+        ),
+        "SectorAnalysis": SectorAnalysis(
+            sector="Information Technology",
+            relative_performance="outperforming",
+            leaders=["INFY"],
+            laggards=["TCS"],
+            summary="IT up.",
+        ),
+        "NewsDigestLLM": NewsDigestLLM(
+            picks=[HeadlinePick(index=0, why_it_matters="deal")],
+            tone="positive",
+            summary="Deal win.",
+        ),
+        "SentimentScoresLLM": SentimentScoresLLM(
+            scores=[HeadlineScore(index=i, score=s) for i, s in enumerate([0.8, -0.4, 0.5, -0.2])],
+            summary="Mixed.",
+        ),
+        "FlowAnalysis": FlowAnalysis(
+            fii_stance="net_selling", dii_stance="net_buying", summary="FIIs sold."
+        ),
+        "MacroViewLLM": MacroViewLLM(
+            risk_tone="risk_off",
+            india_impact="Crude lower.",
+            picks=[HeadlinePick(index=1, why_it_matters="x")],
+            summary="Risk-off.",
+        ),
+        "GeoRiskLLM": GeoRiskLLM(
+            risks=[
+                RegionRiskLLM(
+                    region="us_trade",
+                    headline_indices=[0],
+                    impact="headwind",
+                    severity="medium",
+                    explanation="Visa fees.",
+                )
+            ],
+            overall_level="elevated",
+            summary="Visa risk.",
+        ),
+    }
+
+
+def agent_deps(**overrides: Any) -> tuple[Any, FakeToolbox, FakeLLM]:
+    """AgentDeps wired to fake tools (overridable per tool) and fake LLM outputs."""
+    from app.agents.base import AgentDeps
+
+    tb = FakeToolbox(market_handlers(**overrides))
+    llm = FakeLLM(structured=all_structured())
+    return AgentDeps(toolbox=tb, llm=llm), tb, llm
+
+
+def agent_inputs(**entities: Any) -> dict[str, Any]:
+    return {
+        "query": "q",
+        "intent": "stock_deep_dive",
+        "entities": {"symbols": ["TCS"], "sector": "Information Technology", **entities},
+    }

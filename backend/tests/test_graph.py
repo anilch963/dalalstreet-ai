@@ -5,11 +5,20 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from app.agents.base import AgentDeps
 from app.graph.builder import build_graph
-from app.schemas.common import Finding
+from app.graph.plans import PLANS
+from app.schemas.common import Finding, Intent
 from app.schemas.market_data import MarketDataAnalysis
 from app.schemas.router import RouterLLMOutput
 from app.schemas.technical import TechnicalAnalysis
-from tests.agent_fakes import FakeLLM, FakeToolbox, market_handlers, tool_call
+from tests.agent_fakes import (
+    FakeLLM,
+    FakeToolbox,
+    all_structured,
+    market_handlers,
+    tool_call,
+)
+
+DEEP_DIVE = [a for a in PLANS[Intent.STOCK_DEEP_DIVE] if a != "filings_rag"]
 
 
 def router_reply(messages: Any) -> RouterLLMOutput:
@@ -22,6 +31,7 @@ def router_reply(messages: Any) -> RouterLLMOutput:
 def make_deps(timeout: float = 20.0) -> tuple[AgentDeps, FakeLLM, FakeToolbox]:
     llm = FakeLLM(
         structured={
+            **all_structured(),
             "RouterLLMOutput": router_reply,
             "MarketDataAnalysis": MarketDataAnalysis(price_action="up", summary="TCS rose."),
             "TechnicalAnalysis": TechnicalAnalysis(
@@ -45,15 +55,17 @@ async def test_analyse_tcs_end_to_end() -> None:
     cfg = {"configurable": {"thread_id": "t1"}}
     out = await graph.ainvoke({"query": "Analyse TCS"}, cfg)
     assert out["intent"] == "stock_deep_dive"
-    assert out["plan"] == ["market_data", "technical"]
+    assert out["plan"] == DEEP_DIVE
     f = out["findings"]
-    assert f["market_data"]["status"] == "ok" and f["technical"]["status"] == "ok"
-    assert f["fundamental"]["status"] == "skipped"  # Phase 3 agent, not registered yet
+    assert {a: f[a]["status"] for a in DEEP_DIVE} == dict.fromkeys(DEEP_DIVE, "ok"), {
+        a: f[a].get("reason") for a in DEEP_DIVE if f[a]["status"] != "ok"
+    }
+    assert f["filings_rag"]["status"] == "skipped"  # not registered in this build
     report = out["report"]
     assert report["title"] == "TCS — Stock deep dive"
     assert report["markdown"].startswith("## Summary\nTCS is in an uptrend.")
     assert "For educational purposes only. Not investment advice." in report["markdown"]
-    assert any(g["agent"] == "fundamental" for g in report["data_gaps"])
+    assert [g["agent"] for g in report["data_gaps"]] == ["filings_rag"]
     assert any(m["name"] == "rsi14" for m in report["key_metrics"])
 
 
@@ -84,4 +96,5 @@ async def test_follow_up_on_same_thread_resets_findings_and_keeps_history() -> N
     assert out["intent"] == "stock_technical"
     assert out["entities"]["symbols"] == ["TCS"]  # carried over from history
     assert "fundamental" not in out["findings"]  # previous turn's findings were reset
+    assert set(out["findings"]) == {"market_data", "technical"}
     assert len(out["history"]) == 2

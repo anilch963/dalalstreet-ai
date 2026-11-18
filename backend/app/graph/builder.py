@@ -15,7 +15,18 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Send
 
-from app.agents import market_data, technical
+from app.agents import (
+    fii_dii_flow,
+    fundamental,
+    geo_risk,
+    global_macro,
+    india_news,
+    market_data,
+    quarterly_results,
+    sector,
+    sentiment,
+    technical,
+)
 from app.agents.base import AgentDeps, AgentFn, run_safely
 from app.agents.router import router_node
 from app.agents.supervisor import supervisor_node
@@ -29,6 +40,14 @@ def default_specialists() -> dict[str, AgentFn]:
     return {
         "market_data": market_data.run,
         "technical": technical.run,
+        "fundamental": fundamental.run,
+        "quarterly_results": quarterly_results.run,
+        "sector": sector.run,
+        "india_news": india_news.run,
+        "sentiment": sentiment.run,
+        "fii_dii_flow": fii_dii_flow.run,
+        "global_macro": global_macro.run,
+        "geo_risk": geo_risk.run,
     }
 
 

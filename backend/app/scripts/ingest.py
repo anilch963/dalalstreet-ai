@@ -30,6 +30,8 @@ async def main(args: argparse.Namespace) -> None:
             result = {"status": "ok", "rows": len(rows)}
         elif args.job == "fii-dii":
             result = await w.ingest_fii_dii_job(ctx, force=True)
+        elif args.job == "fundamentals":
+            result = await w.ingest_fundamentals_job(ctx)
         else:
             result = await w.ingest_news_job(ctx)
         print(json.dumps(result, indent=2, default=str))
@@ -39,6 +41,6 @@ async def main(args: argparse.Namespace) -> None:
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    p.add_argument("job", choices=["prices", "fii-dii", "news"])
+    p.add_argument("job", choices=["prices", "fii-dii", "news", "fundamentals"])
     p.add_argument("--csv", help="fii-dii only: load rows from a CSV instead of NSE")
     asyncio.run(main(p.parse_args()))

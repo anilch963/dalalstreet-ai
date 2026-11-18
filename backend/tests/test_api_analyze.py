@@ -38,7 +38,10 @@ def test_chat_streams_agent_trace_tokens_and_report(client: TestClient) -> None:
     finished = {d["agent"]: d for e, d in events if e == "agent_finished"}
     assert finished["technical"]["status"] == "ok"
     assert finished["technical"]["duration_ms"] is not None
-    assert next(d for e, d in events if e == "plan")["plan"] == ["market_data", "technical"]
+    from tests.test_graph import DEEP_DIVE
+
+    assert next(d for e, d in events if e == "plan")["plan"] == DEEP_DIVE
+    assert all(finished[a]["status"] == "ok" for a in DEEP_DIVE)
     tokens = "".join(d["text"] for e, d in events if e == "token")
     assert "uptrend" in tokens
     report = next(d for e, d in events if e == "report")

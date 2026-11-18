@@ -8,7 +8,8 @@ x-backend-env: &backend-env
     {"market_data": "http://mcp-market-data:8101/sse",
      "technicals": "http://mcp-technicals:8102/sse",
      "flows": "http://mcp-flows:8103/sse",
-     "news": "http://mcp-news:8104/sse"}
+     "news": "http://mcp-news:8104/sse",
+     "fundamentals": "http://mcp-fundamentals:8105/sse"}
 
 # One backend image shared by api, worker and every MCP server.
 x-backend: &backend
@@ -103,6 +104,14 @@ services:
     depends_on: *mcp-depends
     healthcheck: *mcp-health
     environment: { <<: *backend-env, MCP_PORT: "8104" }
+
+  mcp-fundamentals:
+    <<: *backend
+    command: ["python", "-m", "mcp_servers.fundamentals"]
+    ports: ["8105:8105"]
+    depends_on: *mcp-depends
+    healthcheck: *mcp-health
+    environment: { <<: *backend-env, MCP_PORT: "8105" }
 
   frontend:
     build: ./frontend

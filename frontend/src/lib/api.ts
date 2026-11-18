@@ -1,5 +1,13 @@
 /** Typed API client. Response types mirror backend Pydantic models. */
-import type { OhlcvSeries, Quote, SymbolMatch } from "@/lib/types";
+import type {
+  CalendarResult,
+  FlowsResponse,
+  MarketOverview,
+  OhlcvSeries,
+  Quote,
+  SectorPerformance,
+  SymbolMatch,
+} from "@/lib/types";
 
 export const API_BASE_URL: string =
   import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, "") ?? "http://localhost:8000";
@@ -80,4 +88,11 @@ export const api = {
     request<OhlcvSeries>(`/api/v1/stocks/${enc(symbol)}/ohlcv?days=${days}`),
   quote: (symbol: string) => request<Quote>(`/api/v1/stocks/${enc(symbol)}/quote`),
   searchSymbols: (q: string) => request<SymbolMatch[]>(`/api/v1/symbols/search?q=${enc(q)}`),
+  marketOverview: () => request<MarketOverview>("/api/v1/market/overview"),
+  flows: (days = 30) => request<FlowsResponse>(`/api/v1/flows/fii-dii?days=${days}`),
+  resultsCalendar: (daysAhead = 30, daysBack = 7) =>
+    request<CalendarResult>(
+      `/api/v1/results/calendar?days_ahead=${daysAhead}&days_back=${daysBack}`,
+    ),
+  sectorHeatmap: () => request<SectorPerformance>("/api/v1/sectors/heatmap"),
 };

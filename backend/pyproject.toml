@@ -27,6 +27,7 @@ dependencies = [
     "langgraph>=1.2.22",
     "langchain-openai>=1.8.1",
     "langgraph-checkpoint-redis>=0.5.2",
+    "pyyaml>=6.0.3",
 ]
 
 [dependency-groups]

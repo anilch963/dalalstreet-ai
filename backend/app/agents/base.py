@@ -129,6 +129,41 @@ async def interpret[T: BaseModel](
     return schema.model_validate(result)
 
 
+def usable(evidence: dict[str, Any]) -> dict[str, Any]:
+    """Evidence entries that are real tool results (not recorded errors)."""
+    return {k: v for k, v in evidence.items() if not (isinstance(v, dict) and "error" in v)}
+
+
+def tool_errors(evidence: dict[str, Any]) -> str:
+    return "; ".join(
+        str(v["error"]) for v in evidence.values() if isinstance(v, dict) and "error" in v
+    )
+
+
+def numbered_headlines(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Compact, indexed headline list for the LLM (it answers with indices only)."""
+    return [
+        {
+            "index": i,
+            "title": it.get("title"),
+            "source": it.get("source"),
+            "published_at": it.get("published_at"),
+            "summary": (it.get("summary") or "")[:280],
+        }
+        for i, it in enumerate(items)
+    ]
+
+
+def headline_from(item: dict[str, Any], why: str | None = None) -> dict[str, Any]:
+    return {
+        "title": item.get("title", ""),
+        "url": item.get("url", ""),
+        "source": item.get("source", ""),
+        "published_at": item.get("published_at"),
+        "why_it_matters": why,
+    }
+
+
 def output_of(finding: dict[str, Any] | None, model: type[BaseModel]) -> BaseModel | None:
     if not finding or finding.get("status") != "ok" or not finding.get("output"):
         return None
