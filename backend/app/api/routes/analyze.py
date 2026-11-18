@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from app.api.deps import get_graph
 from app.graph.events import stream_analysis
 from app.models import Report
+from app.observability import RequestUsage
 from app.providers.base import normalize_index, normalize_symbol
 from app.schemas.common import Intent
 
@@ -74,8 +75,16 @@ def stream(
     kind: str,
 ) -> StreamingResponse:
     tid = thread_id or uuid.uuid4().hex
+    usage = RequestUsage(kind, tid)
     return StreamingResponse(
-        stream_analysis(graph, inputs, tid, on_report=report_saver(request, kind)),
+        stream_analysis(
+            graph,
+            inputs,
+            tid,
+            on_report=report_saver(request, kind),
+            callbacks=usage.callbacks,
+            on_done=usage.finish,
+        ),
         media_type="text/event-stream",
         headers=SSE_HEADERS,
     )

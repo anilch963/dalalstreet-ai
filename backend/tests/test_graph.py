@@ -65,6 +65,13 @@ async def test_analyse_tcs_end_to_end() -> None:
     assert report["markdown"].startswith("## Summary\nTCS is in an uptrend.")
     assert "For educational purposes only. Not investment advice." in report["markdown"]
     assert report["data_gaps"] == []
+    assert f["risk_scorer"]["status"] == "ok" and report["risk"]["level"] in (
+        "low",
+        "moderate",
+        "high",
+    )
+    assert report["guardrail"]["final"] is True and report["guardrail"]["passed"] is True
+    assert len(out["history"]) == 1  # appended once, by the guardrail
     assert any(c.get("page") == 4 for c in report["citations"])  # filings [doc, page]
     assert any(m["name"] == "rsi14" for m in report["key_metrics"])
 
@@ -96,5 +103,5 @@ async def test_follow_up_on_same_thread_resets_findings_and_keeps_history() -> N
     assert out["intent"] == "stock_technical"
     assert out["entities"]["symbols"] == ["TCS"]  # carried over from history
     assert "fundamental" not in out["findings"]  # previous turn's findings were reset
-    assert set(out["findings"]) == {"market_data", "technical"}
+    assert set(out["findings"]) == {"market_data", "technical", "risk_scorer"}
     assert len(out["history"]) == 2

@@ -16,6 +16,7 @@ from app.db.session import create_engine, create_sessionmaker
 from app.graph.builder import build_graph
 from app.graph.checkpointer import open_checkpointer
 from app.llm import openai_llm
+from app.observability import configure_tracing
 from app.services.mcp_client import get_mcp_client
 from app.services.redis_client import RedisService
 from app.services.toolbox import McpToolbox
@@ -50,6 +51,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level)
+    configure_tracing(settings)
 
     app = FastAPI(title=settings.app_name, version=settings.version, lifespan=lifespan)
     app.state.settings = settings

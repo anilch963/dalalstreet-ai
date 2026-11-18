@@ -71,6 +71,17 @@ async def stream_analysis(
                     )
                 elif name == "supervisor" and isinstance(output, dict):
                     yield sse("plan", {"plan": output.get("plan", [])})
+                elif name == "guardrail" and isinstance(output, dict):
+                    g = output.get("guardrail") or {}
+                    if g and not g.get("final"):
+                        yield sse(
+                            "revision",
+                            {
+                                "revision": output.get("revision"),
+                                "unverified": g.get("unverified"),
+                                "advice_phrases": g.get("advice_phrases"),
+                            },
+                        )
             elif kind == "on_chat_model_stream" and STREAM_TAG in (ev.get("tags") or []):
                 chunk = (ev.get("data") or {}).get("chunk")
                 text = getattr(chunk, "content", "")

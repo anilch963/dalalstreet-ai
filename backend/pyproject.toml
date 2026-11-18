@@ -45,6 +45,9 @@ dev = [
     "black>=24.4",
     "mypy>=1.10",
 ]
+evals = [
+    "ragas>=0.4.4",
+]
 
 [tool.uv]
 package = false

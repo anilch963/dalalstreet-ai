@@ -61,6 +61,33 @@ class Settings(BaseSettings):
     checkpointer: Literal["redis", "memory"] = "redis"
     checkpoint_ttl_minutes: int = 7 * 24 * 60
 
+    # --- Risk scorer (weights are renormalised over available components) ---
+    risk_weights: dict[str, float] = {
+        "technical": 0.20,
+        "fundamental": 0.15,
+        "flows": 0.10,
+        "sentiment": 0.10,
+        "event": 0.15,
+        "volatility": 0.15,
+        "beta": 0.15,
+    }
+
+    # --- Guardrail ---
+    guardrail_tolerance_pct: float = 0.5
+    guardrail_max_retries: int = 2
+
+    # --- Observability ---
+    langsmith_tracing: bool = False
+    langsmith_api_key: SecretStr | None = None
+    langsmith_project: str = "dalalstreet-ai"
+    # USD per 1M tokens (input, output). Estimates — update when OpenAI pricing changes.
+    llm_prices_usd_per_mtok: dict[str, tuple[float, float]] = {
+        "gpt-4o": (2.50, 10.00),
+        "gpt-4o-mini": (0.15, 0.60),
+        "text-embedding-3-large": (0.13, 0.0),
+        "text-embedding-3-small": (0.02, 0.0),
+    }
+
     # --- Filings RAG ---
     filings_dir: str = str(Path(__file__).resolve().parents[2] / "data" / "filings")
     filings_store: Literal["postgres", "local"] = "postgres"

@@ -224,6 +224,16 @@ def market_handlers(**overrides: Any) -> dict[str, Any]:
     }
     handlers.update(phase3_handlers())
     handlers.update(filings_handlers())
+    handlers["risk_metrics"] = lambda symbol: {
+        "symbol": symbol,
+        "as_of": "2026-11-18",
+        "volatility_20d_annualized_pct": 24.5,
+        "volatility_1y_annualized_pct": 22.1,
+        "beta_vs_nifty_1y": 0.82,
+        "correlation_vs_nifty_1y": 0.61,
+        "max_drawdown_1y_pct": -18.4,
+        "observations": 251,
+    }
     handlers.update(overrides)
     return handlers
 
@@ -469,6 +479,7 @@ def all_structured() -> Structured:
     from app.schemas.india_news import HeadlinePick, NewsDigestLLM
     from app.schemas.market_data import MarketDataAnalysis
     from app.schemas.quarterly_results import ResultsAnalysis, ResultsReport
+    from app.schemas.risk_scorer import RiskExplanationLLM
     from app.schemas.sector import SectorAnalysis
     from app.schemas.sentiment import HeadlineScore, SentimentScoresLLM
     from app.schemas.technical import TechnicalAnalysis
@@ -531,6 +542,7 @@ def all_structured() -> Structured:
             answer="Management said deal wins were strong at $10 billion TCV [1]. "
             "Pipeline remains healthy [2][9].",
         ),
+        "RiskExplanationLLM": RiskExplanationLLM(summary="Volatility drives the score."),
         "GeoRiskLLM": GeoRiskLLM(
             risks=[
                 RegionRiskLLM(

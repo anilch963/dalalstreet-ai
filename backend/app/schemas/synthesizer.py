@@ -33,4 +33,6 @@ class Report(BaseModel):
     citations: list[Citation]
     notes: list[str] = []
     revision: int = 0
+    risk: dict[str, Any] | None = None
+    guardrail: dict[str, Any] | None = None
     disclaimer: str = DISCLAIMER

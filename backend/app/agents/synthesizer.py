@@ -125,6 +125,7 @@ def assemble(state: dict[str, Any], narrative: str) -> Report:
         citations=citations,
         notes=list(ent.get("notes") or []),
         revision=int(state.get("revision") or 0),
+        risk=(findings.get("risk_scorer") or {}).get("output"),
     )
 
 
@@ -161,14 +162,5 @@ async def synthesizer_node(
     state: dict[str, Any], deps: AgentDeps, config: RunnableConfig | None = None
 ) -> dict[str, Any]:
     report = await synthesize(state, deps, config)
-    return {
-        "report": report.model_dump(mode="json"),
-        "history": [
-            {
-                "query": state.get("query"),
-                "intent": state.get("intent"),
-                "entities": state.get("entities"),
-                "title": report.title,
-            }
-        ],
-    }
+    # Conversation history is appended by the guardrail once the report is released.
+    return {"report": report.model_dump(mode="json")}

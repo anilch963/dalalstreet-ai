@@ -71,3 +71,10 @@ def test_ohlcv_and_symbol_search_go_through_toolbox(client: TestClient) -> None:
     client.app.state.toolbox = FakeToolbox({})  # type: ignore[attr-defined]
     assert client.get("/api/v1/stocks/TCS/quote").status_code == 502
     _ = market_handlers  # keep import used
+
+
+def test_done_event_carries_usage(client: TestClient) -> None:
+    use_fakes(client)
+    events = parse_sse(client.post("/api/v1/chat", json={"message": "Analyse TCS"}).text)
+    done = events[-1]
+    assert done[0] == "done" and "cost_usd_estimate" in done[1]["usage"]
