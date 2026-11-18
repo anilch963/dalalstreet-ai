@@ -3,6 +3,26 @@ name: dalalstreet-ai
 x-backend-env: &backend-env
   DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-dalal}:${POSTGRES_PASSWORD:-dalal}@postgres:5432/${POSTGRES_DB:-dalalstreet}
   REDIS_URL: redis://redis:6379/0
+  MCP_HOST: 0.0.0.0
+  MCP_SERVERS: >-
+    {"market_data": "http://mcp-market-data:8101/sse",
+     "technicals": "http://mcp-technicals:8102/sse",
+     "flows": "http://mcp-flows:8103/sse",
+     "news": "http://mcp-news:8104/sse"}
+
+# One backend image shared by api, worker and every MCP server.
+x-backend: &backend
+  image: dalalstreet-ai/backend:dev
+  build: ./backend
+  env_file:
+    - path: .env
+      required: false
+  environment: *backend-env
+  restart: unless-stopped
+
+x-mcp-depends: &mcp-depends
+  postgres: { condition: service_healthy }
+  redis: { condition: service_healthy }
 
 services:
   postgres:
@@ -30,21 +50,59 @@ services:
       retries: 10
 
   api:
-    build: ./backend
-    env_file:
-      - path: .env
-        required: false
-    environment: *backend-env
+    <<: *backend
+    # Runs migrations + symbol seed, then serves.
     ports: ["8000:8000"]
-    depends_on:
-      postgres: { condition: service_healthy }
-      redis: { condition: service_healthy }
+    depends_on: *mcp-depends
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s
       timeout: 5s
       retries: 6
       start_period: 20s
+
+  worker:
+    <<: *backend
+    command: ["arq", "app.workers.settings.WorkerSettings"]
+    depends_on:
+      api: { condition: service_healthy }  # migrations + seed have run
+
+  mcp-market-data:
+    <<: *backend
+    command: ["python", "-m", "mcp_servers.market_data"]
+    ports: ["8101:8101"]
+    depends_on: *mcp-depends
+    healthcheck: &mcp-health
+      test: ["CMD", "python", "-c", "import os,socket; socket.create_connection(('127.0.0.1', int(os.environ['MCP_PORT'])), 2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    environment: { <<: *backend-env, MCP_PORT: "8101" }
+
+  mcp-technicals:
+    <<: *backend
+    command: ["python", "-m", "mcp_servers.technicals"]
+    ports: ["8102:8102"]
+    depends_on: *mcp-depends
+    healthcheck: *mcp-health
+    environment: { <<: *backend-env, MCP_PORT: "8102" }
+
+  mcp-flows:
+    <<: *backend
+    command: ["python", "-m", "mcp_servers.flows"]
+    ports: ["8103:8103"]
+    depends_on: *mcp-depends
+    healthcheck: *mcp-health
+    environment: { <<: *backend-env, MCP_PORT: "8103" }
+
+  mcp-news:
+    <<: *backend
+    command: ["python", "-m", "mcp_servers.news"]
+    ports: ["8104:8104"]
+    depends_on: *mcp-depends
+    healthcheck: *mcp-health
+    environment: { <<: *backend-env, MCP_PORT: "8104" }
 
   frontend:
     build: ./frontend
@@ -58,8 +116,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
-
-  # MCP servers (ports 8101–8107) are added from Phase 1.
 
 volumes:
   pgdata:
