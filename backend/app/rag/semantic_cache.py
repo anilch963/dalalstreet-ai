@@ -1,5 +1,6 @@
 """RedisVL SemanticCache for RAG answers (24h TTL), scoped by symbol. Fail-open."""
 
+import asyncio
 import json
 import logging
 import time
@@ -30,12 +31,15 @@ class RedisVLAnswerCache:
         embedding_model: str,
         ttl_s: int,
         distance_threshold: float,
-        cooldown_s: float = 60,
+        cooldown_s: float = 300,
+        call_timeout_s: float = 3.0,
     ) -> None:
         self._args = (redis_url, api_key, embedding_model, ttl_s, distance_threshold)
         self._cache: Any = None
         self._down_until = 0.0
         self.cooldown_s = cooldown_s
+        self.call_timeout_s = call_timeout_s
+        self._probed = False
 
     def _get(self) -> Any:
         if self._cache is None:
@@ -56,19 +60,40 @@ class RedisVLAnswerCache:
     def _ok(self) -> bool:
         return time.monotonic() >= self._down_until
 
+    async def _reachable(self) -> bool:
+        """Cheap 1s ping before RedisVL (whose own connection retries take ~30s)."""
+        if self._probed:
+            return True
+        from redis.asyncio import Redis
+
+        client = Redis.from_url(self._args[0], socket_connect_timeout=1, socket_timeout=1)
+        try:
+            await asyncio.wait_for(client.ping(), timeout=2)
+        except Exception as exc:  # noqa: BLE001
+            self._trip(exc)
+            return False
+        finally:
+            await client.aclose()
+        self._probed = True
+        return True
+
     def _trip(self, exc: Exception) -> None:
         self._down_until = time.monotonic() + self.cooldown_s
         self._cache = None
+        self._probed = False
         logger.warning("semantic cache unavailable", extra={"error": repr(exc)})
 
     async def lookup(self, question: str, symbol: str | None) -> dict[str, Any] | None:
-        if not self._ok():
+        if not self._ok() or not await self._reachable():
             return None
         try:
             from redisvl.query.filter import Tag
 
-            hits = await self._get().acheck(
-                prompt=question, filter_expression=Tag("symbol") == (symbol or "_all")
+            hits = await asyncio.wait_for(
+                self._get().acheck(
+                    prompt=question, filter_expression=Tag("symbol") == (symbol or "_all")
+                ),
+                timeout=self.call_timeout_s,
             )
         except Exception as exc:  # noqa: BLE001
             self._trip(exc)
@@ -81,13 +106,16 @@ class RedisVLAnswerCache:
             return None
 
     async def store(self, question: str, symbol: str | None, answer: dict[str, Any]) -> None:
-        if not self._ok():
+        if not self._ok() or not await self._reachable():
             return
         try:
-            await self._get().astore(
-                prompt=question,
-                response=json.dumps(answer, default=str),
-                filters={"symbol": symbol or "_all"},
+            await asyncio.wait_for(
+                self._get().astore(
+                    prompt=question,
+                    response=json.dumps(answer, default=str),
+                    filters={"symbol": symbol or "_all"},
+                ),
+                timeout=self.call_timeout_s,
             )
         except Exception as exc:  # noqa: BLE001
             self._trip(exc)

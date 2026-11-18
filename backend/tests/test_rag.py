@@ -218,3 +218,76 @@ def test_rerank_pool_adapts_to_chunk_length() -> None:
 
     assert len(rerank_candidates([h(i, 500) for i in range(30)], 8)) == 16  # short: deep
     assert len(rerank_candidates([h(i, 5000) for i in range(30)], 8)) == 9  # long: shallow
+
+
+async def test_busy_cross_encoder_is_skipped_not_queued() -> None:
+    import threading
+
+    from app.rag.rerank import CrossEncoderReranker, RerankerBusyError
+
+    gate = threading.Event()
+
+    class SlowModel:
+        def predict(self, pairs: Any) -> list[float]:
+            gate.wait(2)
+            return [0.0] * len(pairs)
+
+    r = CrossEncoderReranker(SlowModel())
+    first = asyncio.ensure_future(r.score("q", ["a"]))
+    await asyncio.sleep(0.05)
+    with pytest.raises(RerankerBusyError):
+        await r.score("q", ["b"])  # immediately, without waiting for the first
+    gate.set()
+    assert await first == [0.0]
+    assert await r.score("q", ["c"]) == [0.0]  # lock released afterwards
+
+
+async def test_process_reranker_scores_out_of_process_and_skips_when_busy() -> None:
+    from app.rag.rerank import ProcessReranker, RerankerBusyError
+    from tests.rag_fakes import fake_cross_encoder
+
+    r = ProcessReranker("fake", factory=fake_cross_encoder)
+    try:
+        await asyncio.to_thread(r.warm, 60)
+        assert await r.score("q", ["aa", "a"]) == [2.0, 1.0]
+        slow = asyncio.ensure_future(r.score("slow", ["x"]))
+        await asyncio.sleep(0.1)
+        with pytest.raises(RerankerBusyError):
+            await r.score("q", ["b"])
+        # a caller-side timeout returns promptly: the event loop is never blocked
+        with pytest.raises(TimeoutError):
+            await asyncio.wait_for(asyncio.shield(slow), timeout=0.1)
+        assert await slow == [1.0]
+    finally:
+        r.close()
+
+
+async def test_breaker_stops_calling_a_reranker_that_keeps_timing_out(tmp_path: Path) -> None:
+    from app.rag.rerank import RerankBreaker
+
+    class Slow(ReverseReranker):
+        calls = 0
+
+        def __init__(self) -> None:
+            self.breaker = RerankBreaker(max_timeouts=2, cooldown_s=600)
+
+        async def score(self, query: str, passages: Any) -> list[float]:
+            Slow.calls += 1
+            await asyncio.sleep(1)
+            return [0.0] * len(passages)
+
+    store, slow = await seeded_store(tmp_path), Slow()
+    methods = [
+        (
+            await hybrid_search(
+                store, HashEmbedder(), "deal", SearchFilters(), reranker=slow, rerank_timeout_s=0.02
+            )
+        ).method
+        for _ in range(3)
+    ]
+    assert [m.rsplit("+", 1)[1] for m in methods] == [
+        "rerank_timeout",
+        "rerank_timeout",
+        "rerank_skipped",
+    ]
+    assert Slow.calls == 2

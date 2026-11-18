@@ -3,7 +3,7 @@
 import asyncio
 
 from app.rag.embeddings import Embedder
-from app.rag.rerank import Reranker
+from app.rag.rerank import Reranker, RerankerBusyError
 from app.rag.store import FilingsStore
 from app.rag.types import ChunkHit, SearchFilters, SearchResult
 
@@ -68,6 +68,10 @@ async def hybrid_search(
     )
     fused = reciprocal_rank_fusion(vector, keyword)
     method = "hybrid(vector+fts)+rrf"
+    breaker = getattr(reranker, "breaker", None)
+    if reranker is not None and breaker is not None and not breaker.available():
+        method += "+rerank_skipped"
+        reranker = None
     if reranker is not None and fused:
         pool = rerank_candidates(fused, rerank_pool)
         try:
@@ -77,9 +81,15 @@ async def hybrid_search(
             )
         except TimeoutError:
             method += "+rerank_timeout"  # keep the RRF order
+            if breaker is not None:
+                breaker.record(timed_out=True)
+        except RerankerBusyError:
+            method += "+rerank_busy"  # another request is still scoring: keep the RRF order
         else:
             for h, s in zip(pool, scores, strict=True):
                 h.rerank_score = round(s, 6)
             fused = sorted(pool, key=lambda h: -(h.rerank_score or 0.0)) + fused[len(pool) :]
             method += "+rerank"
+            if breaker is not None:
+                breaker.record(timed_out=False)
     return SearchResult(query=query, filters=filters, hits=fused[:k], method=method)

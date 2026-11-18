@@ -4,5 +4,7 @@ from mcp_servers.common import run
 from mcp_servers.filings.server import mcp
 
 if __name__ == "__main__":
-    start_reranker(get_settings().reranker_model)  # warm up off the request path
+    s = get_settings()
+    if s.rerank_enabled:
+        start_reranker(s.reranker_model)  # warm up off the request path
     run(mcp)

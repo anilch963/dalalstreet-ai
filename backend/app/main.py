@@ -4,8 +4,10 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.agents.base import AgentDeps
 from app.alerts.bus import RedisAlertBus
@@ -74,6 +76,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @app.exception_handler(SQLAlchemyError)
+    async def database_unavailable(request: Request, exc: SQLAlchemyError) -> JSONResponse:
+        # Login, watchlists and alerts need Postgres; say so instead of a bare 500.
+        logger.error("database error", extra={"path": request.url.path, "error": repr(exc)})
+        return JSONResponse(
+            status_code=503,
+            content={
+                "detail": "Database unavailable - accounts, watchlists and alerts need "
+                "Postgres (run migrations: alembic upgrade head)."
+            },
+        )
 
     app.include_router(health.router)
     app.include_router(analyze.router)

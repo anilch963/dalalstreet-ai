@@ -94,7 +94,10 @@ class Deps:
             return self._reranker
         from app.rag.rerank import start_reranker
 
-        return start_reranker(get_settings().reranker_model).ready()
+        s = get_settings()
+        if not s.rerank_enabled:
+            return None
+        return start_reranker(s.reranker_model).ready()
 
     def answer_cache(self) -> Any:
         if self._answer_cache is None:

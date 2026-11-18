@@ -190,3 +190,15 @@ async def test_latest_period_is_searched_and_ordered_first() -> None:
     calls.clear()
     await filings_run(qa("What did TCS say about deal wins in Q1 FY27?"), deps)
     assert calls == [{}]  # explicit period in the question: no recency boost
+
+
+async def test_semantic_cache_fails_fast_without_redis() -> None:
+    import time
+
+    from app.rag.semantic_cache import RedisVLAnswerCache
+
+    cache = RedisVLAnswerCache("redis://127.0.0.1:1/0", "sk-test", "m", 60, 0.1)
+    t0 = time.perf_counter()
+    assert await cache.lookup("q", "TCS") is None
+    await cache.store("q", "TCS", {"a": 1})  # cooldown: no second connection attempt
+    assert time.perf_counter() - t0 < 5 and not cache._ok()

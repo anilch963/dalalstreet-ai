@@ -238,3 +238,16 @@ async def test_alerts_mcp_tools(mcp_deps: Any) -> None:
     assert structured(await alerts.call_tool("delete_alert", {"user_id": uid, "alert_id": 1})) == {
         "deleted": True
     }
+
+
+def test_database_outage_is_a_clear_503(client: TestClient) -> None:
+    from sqlalchemy.exc import OperationalError
+
+    class DownStore(InMemoryUserStore):
+        async def get_user_by_email(self, email: str) -> Any:
+            raise OperationalError("SELECT 1", {}, Exception("connection refused"))
+
+    client.app.state.user_store = DownStore()  # type: ignore[attr-defined]
+    client.app.state.rate_limiter = RateLimiter(FakeRedis())  # type: ignore[attr-defined]
+    r = client.post("/api/v1/auth/login", json={"email": "a@example.com", "password": "x"})
+    assert r.status_code == 503 and "Database unavailable" in r.json()["detail"]

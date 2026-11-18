@@ -111,6 +111,7 @@ class Settings(BaseSettings):
     rag_candidates: int = 30
     rag_top_k: int = 8
     reranker_model: str = "BAAI/bge-reranker-base"
+    rerank_enabled: bool = True  # set false on low-memory machines (PyTorch needs ~1.5 GB)
     rerank_pool: int = 8
     rerank_timeout_s: float = 6.0
     semantic_cache_ttl_s: int = 24 * 3600

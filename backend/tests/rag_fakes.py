@@ -60,3 +60,17 @@ def make_pdf(path: Path, pages: list[str], table_on_page: int | None = None) -> 
     doc.save(path)
     doc.close()
     return path
+
+
+class _FakeCrossEncoder:
+    def predict(self, pairs: list[tuple[str, str]]) -> list[float]:
+        import time
+
+        if pairs and pairs[0][0] == "slow":
+            time.sleep(1.5)
+        return [float(len(p)) for _, p in pairs]
+
+
+def fake_cross_encoder(_name: str) -> _FakeCrossEncoder:
+    """Picklable factory for ProcessReranker tests (runs in the worker process)."""
+    return _FakeCrossEncoder()
