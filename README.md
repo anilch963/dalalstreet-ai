@@ -460,3 +460,142 @@ advice and does not recommend buying or selling any security. Do your own resear
 a SEBI-registered investment adviser before making investment decisions.
 
 **For educational purposes only. Not investment advice.**
+
+
+
+
+
+
+Here's everything the project uses 
+
+## Backend (Python 3.12, managed with `uv`)
+
+| Tech | Used for |
+|---|---|
+| **FastAPI** + **Uvicorn** | REST API, SSE streaming for analysis and chat, WebSocket alerts (`/ws/alerts`) |
+| **Pydantic v2** | Every agent output, API schema and data model (`Quote`, `Bar`, `Finding`, reports) |
+| **pydantic-settings** | All config read from `.env` (keys, URLs, thresholds, feature switches) |
+| **SQLAlchemy 2 (async)** + **asyncpg** | Postgres access: users, watchlists, OHLCV, FII/DII, news, results, alerts, filings |
+| **Alembic** | Database migrations (0001 base tables, 0002 results calendar, 0003 filings RAG with pgvector) |
+| **redis-py (async)** | Cache, rate limits, alert state, alert Redis Streams, digest cache |
+| **httpx** | Async HTTP for news RSS, NSE CSVs and filings downloads (honest user agent) |
+| **PyJWT** + **pwdlib[argon2]** + **email-validator** | Login and signup: JWT tokens, argon2 password hashing |
+| **prometheus-client** | `/metrics` endpoint |
+| **tzdata** | `Asia/Kolkata` timezone on Windows; drives market hours and the NSE holiday calendar |
+| **PyYAML** | Geo-risk exposure map, filings manifest, eval datasets |
+
+## AI / agents
+
+| Tech | Used for |
+|---|---|
+| **LangGraph** | The analysis graph: router → supervisor → parallel specialists → risk scorer → synthesizer → guardrail (revision loop, at most 2) |
+| **langchain-openai** | OpenAI chat and embedding clients |
+| **OpenAI `gpt-4o`** | Reasoning: synthesizer and supervisor-level narrative |
+| **OpenAI `gpt-4o-mini`** | The specialist agents' interpretation step and alert natural-language parsing |
+| **OpenAI `text-embedding-3-large`** (1536 dims) | Filings RAG embeddings |
+| **`text-embedding-3-small`** | Semantic-cache embeddings |
+| **langgraph-checkpoint-redis** | Conversation memory and checkpoints (falls back to in-memory) |
+| **LangSmith** (optional) | Tracing, switched on via env |
+
+The 17 agents:
+- Routing and planning: router, supervisor
+- Data specialists: market_data, technical, fundamental, quarterly_results, sector, india_news, sentiment, fii_dii_flow, global_macro, geo_risk, filings_rag
+- Quality and output: risk_scorer, synthesizer, guardrail
+- Background: alert, digest
+
+## MCP tool layer
+
+| Tech | Used for |
+|---|---|
+| **`mcp` SDK (FastMCP, SSE transport)** | 7 tool servers: market-data 8101, technicals 8102, flows 8103, news 8104, fundamentals 8105, filings 8106, alerts 8107 |
+| **langchain-mcp-adapters** | Lets agents call the MCP tools (persistent sessions, reconnect on failure) |
+
+Agents never call external APIs directly; everything goes through these servers.
+
+## Market data and analytics
+
+| Tech | Used for |
+|---|---|
+| **yfinance** | Current data source: quotes, OHLCV, indices, global markets, fundamentals. Sits behind the `MarketDataProvider` protocol so it can be swapped. |
+| **pandas** | Time series |
+| **pandas-ta** | RSI, MACD, EMA, Supertrend, Bollinger Bands, ATR and other indicators |
+| **feedparser** | Indian business news RSS feeds |
+| NSE CSVs | FII/DII flows and index constituents (CSV import fallback) |
+
+## RAG over company filings
+
+| Tech | Used for |
+|---|---|
+| **PyMuPDF** | PDF parsing; chunks of about 800 tokens, tables kept whole |
+| **pgvector** (Postgres extension + Python package) | Vector search with an HNSW cosine index |
+| **Postgres full-text search** | Keyword half of hybrid search, merged with the vector results by rank fusion (RRF) |
+| **sentence-transformers** + `BAAI/bge-reranker-base` (optional `rerank` extra) | Cross-encoder reranking in a separate process; skipped when busy or slow |
+| **RedisVL** | Semantic cache for repeated filings questions |
+
+## Data stores
+
+| Tech | Used for |
+|---|---|
+| **PostgreSQL 16 + pgvector** | All persistent data plus the filings vectors |
+| **Redis Stack** (RediSearch + RedisJSON) | Cache (with an in-process L1 cache and circuit breaker), checkpoints, semantic cache, rate limits, alert streams |
+
+## Background work
+
+| Tech | Used for |
+|---|---|
+| **ARQ** (Redis-backed) | Cron jobs in IST: prices 16:00, FII/DII 18:30, news every 10 min, fundamentals 07:30, alert monitor every minute in market hours, digests 16:35 |
+| `app.scripts.ingest` CLI | One-off runs; also the entry point for the Azure Container Apps Jobs |
+
+## Frontend
+
+| Tech | Used for |
+|---|---|
+| **React + Vite + TypeScript** | Single-page app: Market Overview, Stock Detail, AI Chat, Sector Heatmap, FII/DII, Results Calendar, Watchlist, Login |
+| **TanStack Query** | API data fetching and caching |
+| **Tailwind CSS** + **shadcn/ui** (Radix, class-variance-authority, lucide-react) | UI components, light/dark theme |
+| **lightweight-charts** | Candlestick and price charts |
+| **Recharts** | Sector treemap, FII/DII bars plus cumulative line, breadth bar |
+| **sonner** | Alert toasts |
+| **ESLint + Prettier** | Lint and formatting |
+
+## Quality and evals
+
+| Tech | Used for |
+|---|---|
+| **pytest** + **pytest-asyncio** | 196 unit tests with mocked OpenAI and network calls |
+| **ruff** + **black** (line length 100), **mypy** | Lint, formatting, type checks |
+| **RAGAS** | RAG faithfulness and context-precision evals |
+| Custom eval suites | Router golden set (121 rows), RAG Q&A (35 questions), 20 end-to-end reports, numeric fact-check accuracy, compliance |
+| `backtest_signals.py` | Historical check of the technical signals |
+
+**DeepEval** is listed in CLAUDE.md, but I haven't used it; RAGAS plus the custom metrics cover those evals.
+
+## Infrastructure and deployment
+
+| Tech | Used for |
+|---|---|
+| **Docker** (multi-stage, non-root) + **docker-compose** | 12-service local stack; production images |
+| **nginx-unprivileged** | Optional frontend container (the `prod` target) |
+| **GitHub Actions** | CI (lint, tests, eval gate), Deploy (staging → smoke test → approval → prod), Terraform (plan on PRs, manual apply) |
+| **Terraform** (azurerm, AzAPI, random, time providers) | All Azure infrastructure as code |
+| **Azure Container Apps** | API (public), worker, 7 MCP servers (internal only) |
+| **Azure Container Apps Jobs** | Scheduled ingestion, database migration, filings ingest |
+| **Azure Database for PostgreSQL Flexible Server** | Production Postgres with pgvector |
+| **Azure Managed Redis** | Production Redis with RediSearch and RedisJSON |
+| **Azure Container Registry** | Docker images (one registry per environment) |
+| **Azure Key Vault** | All production secrets |
+| **Log Analytics + Application Insights** (`azure-monitor-opentelemetry`) | Logs, traces, failures |
+| **Azure Static Web Apps** | Hosts the React build |
+| **Azure Files** | Filings PDFs shared between containers |
+| **GitHub OIDC** | Passwordless Azure login from Actions; no secrets in the repo |
+
+## Ports
+
+| Service | Port |
+|---|---|
+| API | 8000 |
+| Frontend | 5173 |
+| Redis | 6379 |
+| RedisInsight | 8001 |
+| Postgres | 5432 |
+| MCP servers | 8101–8107 |
