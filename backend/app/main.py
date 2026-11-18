@@ -19,7 +19,7 @@ from app.db.session import create_engine, create_sessionmaker
 from app.graph.builder import build_graph
 from app.graph.checkpointer import open_checkpointer
 from app.llm import openai_llm
-from app.observability import configure_tracing
+from app.observability import configure_azure_monitor, configure_tracing
 from app.repositories.users import SqlUserStore
 from app.services.digest_cache import DigestCache
 from app.services.mcp_client import get_mcp_client
@@ -64,6 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level)
     configure_tracing(settings)
+    configure_azure_monitor(settings)
 
     app = FastAPI(title=settings.app_name, version=settings.version, lifespan=lifespan)
     app.state.settings = settings

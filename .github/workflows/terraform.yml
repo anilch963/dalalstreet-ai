@@ -1,0 +1,114 @@
+name: Terraform
+
+# PRs touching infra: fmt + validate + plan for staging and prod (plan only, read-only).
+# Apply: run manually (Actions > Terraform > Run workflow); the job runs in the chosen
+# GitHub environment, so `production` applies wait for the same required reviewers.
+
+on:
+  pull_request:
+    paths: ["infra/terraform/**", ".github/workflows/terraform.yml"]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [staging, prod]
+        default: staging
+      deploy_apps:
+        description: false on the very first apply (before any image exists in ACR)
+        type: boolean
+        default: true
+
+permissions:
+  id-token: write
+  contents: read
+  pull-requests: write
+
+env:
+  TF_VERSION: "1.12.2"
+  TF_DIR: infra/terraform/azure
+  ARM_USE_OIDC: "true"
+  ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+  ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  TF_VAR_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  TF_IN_AUTOMATION: "true"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ env.TF_DIR }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false
+      - run: terraform validate
+
+  plan:
+    if: github.event_name == 'pull_request'
+    needs: validate
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        env: [staging, prod]
+    defaults:
+      run:
+        working-directory: ${{ env.TF_DIR }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      - name: Init
+        run: >
+          terraform init -input=false
+          -backend-config=environments/${{ matrix.env }}.backend.hcl
+          -backend-config=resource_group_name=${{ vars.TFSTATE_RESOURCE_GROUP }}
+          -backend-config=storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}
+      - name: Plan
+        run: >
+          terraform plan -input=false -lock=false -no-color
+          -var-file=environments/${{ matrix.env }}.tfvars | tee plan.txt
+      - name: Comment plan summary
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SUMMARY=$(grep -E '^(Plan:|No changes)' plan.txt || echo "plan failed - see logs")
+          gh pr comment "${{ github.event.pull_request.number }}" \
+            --body "Terraform **${{ matrix.env }}**: ${SUMMARY}"
+
+  apply:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment == 'prod' && 'production' || 'staging' }}
+    defaults:
+      run:
+        working-directory: ${{ env.TF_DIR }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+      - name: Init
+        run: >
+          terraform init -input=false
+          -backend-config=environments/${{ inputs.environment }}.backend.hcl
+          -backend-config=resource_group_name=${{ vars.TFSTATE_RESOURCE_GROUP }}
+          -backend-config=storage_account_name=${{ vars.TFSTATE_STORAGE_ACCOUNT }}
+      - name: Plan
+        run: >
+          terraform plan -input=false -out=tfplan
+          -var-file=environments/${{ inputs.environment }}.tfvars
+          -var=deploy_apps=${{ inputs.deploy_apps }}
+      - name: Apply
+        run: terraform apply -input=false tfplan
+      - name: Outputs
+        run: terraform output

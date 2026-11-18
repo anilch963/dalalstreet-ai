@@ -1,7 +1,8 @@
 """ARQ worker with IST cron schedules.
 
 Run:  uv run arq app.workers.settings.WorkerSettings
-Manual one-off runs without Redis: uv run python -m app.scripts.ingest {prices|fii-dii|news}
+Manual one-off runs: uv run python -m app.scripts.ingest {prices|fii-dii|news|fundamentals|digests}
+WORKER_CRON_JOBS='["monitor_alerts_job"]' limits which crons this worker schedules (Azure).
 """
 
 import asyncio
@@ -11,6 +12,7 @@ from typing import Any
 import httpx
 from arq import cron
 from arq.connections import RedisSettings
+from arq.cron import CronJob
 
 from app.config import get_settings
 from app.core.logging import configure_logging
@@ -146,16 +148,9 @@ async def generate_digests_job(ctx: dict[str, Any], force: bool = False) -> dict
     return {"status": "ok", "symbols": len(symbols), "generated": done, "failed": failed}
 
 
-class WorkerSettings:
-    functions = [
-        ingest_prices_job,
-        ingest_fii_dii_job,
-        ingest_news_job,
-        ingest_fundamentals_job,
-        monitor_alerts_job,
-        generate_digests_job,
-    ]
-    cron_jobs = [
+def build_cron_jobs(selected: list[str] | None = None) -> list[CronJob]:
+    """All IST crons, or only the named functions (WORKER_CRON_JOBS)."""
+    jobs = [
         cron(ingest_prices_job, weekday=WEEKDAYS, hour=16, minute=0, timeout=1800),
         cron(ingest_fii_dii_job, weekday=WEEKDAYS, hour=18, minute=30, timeout=300),
         cron(ingest_news_job, minute=set(range(0, 60, 10)), timeout=300),
@@ -171,6 +166,25 @@ class WorkerSettings:
         ),
         cron(generate_digests_job, weekday=WEEKDAYS, hour=16, minute=35, timeout=1800),
     ]
+    if selected is None:
+        return jobs
+    known = {j.coroutine.__name__ for j in jobs}
+    unknown = set(selected) - known
+    if unknown:
+        raise ValueError(f"unknown WORKER_CRON_JOBS {sorted(unknown)}; known: {sorted(known)}")
+    return [j for j in jobs if j.coroutine.__name__ in selected]
+
+
+class WorkerSettings:
+    functions = [
+        ingest_prices_job,
+        ingest_fii_dii_job,
+        ingest_news_job,
+        ingest_fundamentals_job,
+        monitor_alerts_job,
+        generate_digests_job,
+    ]
+    cron_jobs = build_cron_jobs(get_settings().worker_cron_jobs)
     on_startup = startup
     on_shutdown = shutdown
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)

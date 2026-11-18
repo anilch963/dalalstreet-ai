@@ -39,6 +39,8 @@ dependencies = [
 # Cross-encoder reranking (bge-reranker-base). Pulls in PyTorch (~1 GB), hence optional:
 #   uv sync --extra rerank
 rerank = ["sentence-transformers>=3.0"]
+# Application Insights exporter (OpenTelemetry), installed in the Azure image only.
+azure = ["azure-monitor-opentelemetry>=1.6"]
 
 [dependency-groups]
 dev = [

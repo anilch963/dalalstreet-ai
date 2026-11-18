@@ -23,6 +23,24 @@ def configure_tracing(settings: Settings) -> bool:
     return True
 
 
+def configure_azure_monitor(settings: Settings) -> bool:
+    """Exports traces/logs/metrics to Application Insights when running on Azure.
+
+    Needs the optional `azure` extra (azure-monitor-opentelemetry); a no-op otherwise.
+    """
+    conn = settings.applicationinsights_connection_string
+    if conn is None or not conn.get_secret_value():
+        return False
+    try:
+        from azure.monitor.opentelemetry import configure_azure_monitor as _configure
+    except ImportError:
+        logger.warning("APPLICATIONINSIGHTS_CONNECTION_STRING set but `azure` extra missing")
+        return False
+    _configure(connection_string=conn.get_secret_value(), logger_name="app")
+    logger.info("Application Insights telemetry enabled")
+    return True
+
+
 def _price(model: str, prices: dict[str, tuple[float, float]]) -> tuple[float, float] | None:
     # longest prefix wins: "gpt-4o-mini-2024-07-18" -> gpt-4o-mini, not gpt-4o
     for name in sorted(prices, key=len, reverse=True):

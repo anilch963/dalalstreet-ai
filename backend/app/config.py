@@ -94,6 +94,11 @@ class Settings(BaseSettings):
     langsmith_tracing: bool = False
     langsmith_api_key: SecretStr | None = None
     langsmith_project: str = "dalalstreet-ai"
+    # Azure: set by Container Apps; used only when the `azure` extra is installed.
+    applicationinsights_connection_string: SecretStr | None = None
+    # ARQ crons the worker schedules (function names). None = all. On Azure the ingestion
+    # crons run as Container Apps Jobs instead, so the worker only keeps the alert monitor.
+    worker_cron_jobs: list[str] | None = None
     # USD per 1M tokens (input, output). Estimates — update when OpenAI pricing changes.
     llm_prices_usd_per_mtok: dict[str, tuple[float, float]] = {
         "gpt-4o": (2.50, 10.00),

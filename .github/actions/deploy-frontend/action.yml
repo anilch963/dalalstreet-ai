@@ -1,0 +1,44 @@
+name: Deploy frontend
+description: Build the Vite app against an API URL and upload it to the environment's Static Web App.
+inputs:
+  resource-group:
+    description: Resource group holding the Static Web App
+    required: true
+  api-url:
+    description: Public API base URL baked into the build (VITE_API_BASE_URL)
+    required: true
+outputs:
+  url:
+    description: Static Web App URL
+    value: ${{ steps.swa.outputs.url }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: npm
+        cache-dependency-path: frontend/package-lock.json
+    - name: Build
+      shell: bash
+      working-directory: frontend
+      env:
+        VITE_API_BASE_URL: ${{ inputs.api-url }}
+      run: npm ci && npm run build
+    - name: Fetch deployment token (runtime only, never stored)
+      id: swa
+      shell: bash
+      run: |
+        NAME=$(az staticwebapp list -g "${{ inputs.resource-group }}" --query "[0].name" -o tsv)
+        HOST=$(az staticwebapp show -n "$NAME" -g "${{ inputs.resource-group }}" --query defaultHostname -o tsv)
+        TOKEN=$(az staticwebapp secrets list -n "$NAME" -g "${{ inputs.resource-group }}" --query properties.apiKey -o tsv)
+        echo "::add-mask::$TOKEN"
+        echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
+        echo "url=https://$HOST" >> "$GITHUB_OUTPUT"
+    - uses: Azure/static-web-apps-deploy@v1
+      with:
+        azure_static_web_apps_api_token: ${{ steps.swa.outputs.token }}
+        action: upload
+        app_location: frontend/dist
+        skip_app_build: true
+        skip_api_build: true

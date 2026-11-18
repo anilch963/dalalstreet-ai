@@ -1,0 +1,179 @@
+name: Deploy
+
+# build -> push to staging ACR -> deploy staging -> smoke test -> manual approval
+# -> promote the same image to the prod ACR -> deploy prod -> smoke test.
+# Azure auth is OIDC federated credentials only: no Azure secrets are stored in GitHub.
+# Required repository variables: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID.
+# The `production` environment must have required reviewers (that is the approval gate).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "infra/scripts/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  id-token: write # OIDC token for azure/login
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false # never interrupt a rollout half-way
+
+env:
+  PREFIX: dalal
+  IMAGE_NAME: backend
+  BACKEND_EXTRAS: azure # add "rerank" if rerank_enabled=true in Terraform
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: uv run ruff check . && uv run black --check .
+      - run: uv run pytest -q
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: staging
+    outputs:
+      image_tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: meta
+        run: echo "tag=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Find staging registry
+        id: acr
+        run: |
+          ACR=$(az acr list -g "$PREFIX-staging-rg" --query "[0].loginServer" -o tsv)
+          [ -n "$ACR" ] || { echo "::error::no ACR in $PREFIX-staging-rg - run Terraform first"; exit 1; }
+          echo "server=$ACR" >> "$GITHUB_OUTPUT"
+          az acr login --name "${ACR%%.*}"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend
+          push: true
+          build-args: |
+            EXTRAS=${{ env.BACKEND_EXTRAS }}
+            GIT_SHA=${{ github.sha }}
+          tags: |
+            ${{ steps.acr.outputs.server }}/${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.tag }}
+            ${{ steps.acr.outputs.server }}/${{ env.IMAGE_NAME }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy-staging:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: ${{ steps.web.outputs.url }}
+    outputs:
+      provisioned: ${{ steps.apps.outputs.provisioned }}
+      api_url: ${{ steps.apps.outputs.api_url }}
+      web_url: ${{ steps.web.outputs.url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Roll backend apps
+        id: apps
+        run: |
+          RG="$PREFIX-staging-rg"
+          ACR=$(az acr list -g "$RG" --query "[0].loginServer" -o tsv)
+          bash infra/scripts/deploy_apps.sh "$RG" "$ACR/$IMAGE_NAME:${{ needs.build.outputs.image_tag }}"
+      - name: Build & deploy frontend
+        id: web
+        if: steps.apps.outputs.provisioned == 'true'
+        uses: ./.github/actions/deploy-frontend
+        with:
+          resource-group: ${{ env.PREFIX }}-staging-rg
+          api-url: ${{ steps.apps.outputs.api_url }}
+
+  smoke-staging:
+    needs: deploy-staging
+    if: needs.deploy-staging.outputs.provisioned == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: >
+          bash infra/scripts/smoke_test.sh
+          "${{ needs.deploy-staging.outputs.api_url }}"
+          "${{ needs.deploy-staging.outputs.web_url }}"
+
+  deploy-prod:
+    # `production` has required reviewers: this job waits for manual approval.
+    # Runs after a green staging smoke test; on the very first rollout (staging apps not
+    # provisioned yet) it still promotes the image so prod Terraform can create its apps.
+    needs: [build, deploy-staging, smoke-staging]
+    if: >
+      always() && needs.build.result == 'success' && needs.deploy-staging.result == 'success' &&
+      (needs.smoke-staging.result == 'success' || needs.deploy-staging.outputs.provisioned == 'false')
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ steps.web.outputs.url }}
+    outputs:
+      provisioned: ${{ steps.apps.outputs.provisioned }}
+      api_url: ${{ steps.apps.outputs.api_url }}
+      web_url: ${{ steps.web.outputs.url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Promote image (staging ACR -> prod ACR, same digest)
+        id: promote
+        run: |
+          TAG="${{ needs.build.outputs.image_tag }}"
+          SRC_ID=$(az acr list -g "$PREFIX-staging-rg" --query "[0].id" -o tsv)
+          DST=$(az acr list -g "$PREFIX-prod-rg" --query "[0].name" -o tsv)
+          [ -n "$DST" ] || { echo "::error::no ACR in $PREFIX-prod-rg - run Terraform first"; exit 1; }
+          az acr import --name "$DST" --source "$IMAGE_NAME:$TAG" --registry "$SRC_ID" \
+            --image "$IMAGE_NAME:$TAG" --image "$IMAGE_NAME:latest" --force
+          echo "image=$(az acr show -n "$DST" --query loginServer -o tsv)/$IMAGE_NAME:$TAG" >> "$GITHUB_OUTPUT"
+      - name: Roll backend apps
+        id: apps
+        run: bash infra/scripts/deploy_apps.sh "$PREFIX-prod-rg" "${{ steps.promote.outputs.image }}"
+      - name: Build & deploy frontend
+        id: web
+        if: steps.apps.outputs.provisioned == 'true'
+        uses: ./.github/actions/deploy-frontend
+        with:
+          resource-group: ${{ env.PREFIX }}-prod-rg
+          api-url: ${{ steps.apps.outputs.api_url }}
+
+  smoke-prod:
+    needs: deploy-prod
+    if: needs.deploy-prod.outputs.provisioned == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: >
+          bash infra/scripts/smoke_test.sh
+          "${{ needs.deploy-prod.outputs.api_url }}"
+          "${{ needs.deploy-prod.outputs.web_url }}"
