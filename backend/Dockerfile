@@ -1,7 +1,7 @@
 # Dev image. Production multi-stage, non-root image comes in Phase 7.
 FROM python:3.11-slim
 
-COPY --from=ghcr.io/astral-sh/uv:0.5.29 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.10.5 /uv /uvx /bin/
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
