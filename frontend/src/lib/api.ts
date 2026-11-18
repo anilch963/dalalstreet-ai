@@ -95,4 +95,54 @@ export const api = {
       `/api/v1/results/calendar?days_ahead=${daysAhead}&days_back=${daysBack}`,
     ),
   sectorHeatmap: () => request<SectorPerformance>("/api/v1/sectors/heatmap"),
+  watchlist: () => request<WatchlistOut>("/api/v1/watchlist"),
+  addToWatchlist: (symbol: string) =>
+    request<WatchlistOut>("/api/v1/watchlist/items", {
+      method: "POST",
+      body: JSON.stringify({ symbol }),
+    }),
+  removeFromWatchlist: (symbol: string) =>
+    request<WatchlistOut>(`/api/v1/watchlist/items/${enc(symbol)}`, { method: "DELETE" }),
+  alerts: () => request<AlertRecord[]>("/api/v1/alerts"),
+  createAlert: (text: string) =>
+    request<AlertSetupResult>("/api/v1/alerts", { method: "POST", body: JSON.stringify({ text }) }),
+  deleteAlert: (id: number) =>
+    request<{ deleted: boolean }>(`/api/v1/alerts/${id}`, { method: "DELETE" }),
 };
+
+export interface Digest {
+  symbol: string;
+  date: string;
+  headline: string;
+  bullets: string[];
+  tone: string;
+  price: number | null;
+  change_pct: number | null;
+  rsi14: number | null;
+  trend: string | null;
+  news: { title: string; url: string; source: string }[];
+  generated_at: string;
+}
+
+export interface WatchlistOut {
+  items: { symbol: string; digest: Digest | null }[];
+  note: string;
+}
+
+export interface AlertRecord {
+  id: number;
+  rule: {
+    condition: Record<string, unknown> & { type: string; symbol?: string };
+    description: string;
+  };
+  is_active: boolean;
+  created_at: string | null;
+  last_triggered_at: string | null;
+}
+
+export interface AlertSetupResult {
+  status: "created" | "needs_login" | "needs_clarification";
+  alert_id: number | null;
+  summary: string;
+  errors: string[];
+}

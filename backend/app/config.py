@@ -61,6 +61,20 @@ class Settings(BaseSettings):
     checkpointer: Literal["redis", "memory"] = "redis"
     checkpoint_ttl_minutes: int = 7 * 24 * 60
 
+    # --- Auth / limits (Phase 6) ---
+    jwt_secret: SecretStr | None = None  # REQUIRED in staging/prod; dev uses a per-process key
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 7 * 24 * 60
+    rate_limit_analysis_per_min: int = 10
+    rate_limit_default_per_min: int = 120
+    rate_limit_auth_per_min: int = 10
+
+    # --- Alerts & digests ---
+    alerts_stream: str = "alerts:hits"
+    alerts_stream_maxlen: int = 10_000
+    digest_ttl_s: int = 36 * 3600
+    ws_heartbeat_ms: int = 15000
+
     # --- Risk scorer (weights are renormalised over available components) ---
     risk_weights: dict[str, float] = {
         "technical": 0.20,
@@ -112,6 +126,7 @@ class Settings(BaseSettings):
         "news": "http://localhost:8104/sse",
         "fundamentals": "http://localhost:8105/sse",
         "filings": "http://localhost:8106/sse",
+        "alerts": "http://localhost:8107/sse",
     }
 
 

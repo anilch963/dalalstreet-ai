@@ -51,6 +51,7 @@ class Deps:
         self._reranker: Any = None
         self._reranker_loaded = False
         self._answer_cache: Any = None
+        self._user_store: Any = None
 
     def cache(self) -> RedisCache:
         if self._cache is None:
@@ -101,6 +102,14 @@ class Deps:
 
             self._answer_cache = build_answer_cache()
         return self._answer_cache
+
+    def user_store(self) -> Any:
+        if self._user_store is None:
+            from app.repositories.users import SqlUserStore
+
+            engine = create_engine(get_settings().database_url)
+            self._user_store = SqlUserStore(create_sessionmaker(engine))
+        return self._user_store
 
     def repo(self) -> MarketRepository:
         if self._repo is None:

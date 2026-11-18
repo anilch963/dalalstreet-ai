@@ -1,5 +1,6 @@
 """Fakes for agent tests: scripted chat model, LLM factory and MCP toolbox."""
 
+import inspect
 import json
 from collections.abc import Callable, Iterable, Iterator
 from datetime import date, timedelta
@@ -86,7 +87,8 @@ class FakeToolbox:
         if isinstance(h, Exception):
             raise ToolCallError(str(h))
         try:
-            return h(**args) if callable(h) else h
+            out = h(**args) if callable(h) else h
+            return await out if inspect.isawaitable(out) else out
         except ToolCallError:
             raise
         except Exception as exc:  # mirror McpToolbox: tool failures surface as ToolCallError

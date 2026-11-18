@@ -31,6 +31,25 @@ def reciprocal_rank_fusion(
     return sorted(out, key=lambda h: -h.score)
 
 
+RERANK_CHAR_BUDGET = 9000  # total passage chars per rerank call (CPU cost ~ chars)
+RERANK_MAX_POOL = 16
+
+
+def rerank_candidates(fused: list[ChunkHit], min_pool: int) -> list[ChunkHit]:
+    """Adaptive pool: as many top candidates as fit the char budget (short chunks -> deeper
+    pool, long chunks -> shallower), never fewer than `min_pool`."""
+    from app.rag.rerank import PASSAGE_CHARS
+
+    pool, used = [], 0
+    for h in fused[:RERANK_MAX_POOL]:
+        cost = min(len(h.content), PASSAGE_CHARS)
+        if len(pool) >= min_pool and used + cost > RERANK_CHAR_BUDGET:
+            break
+        pool.append(h)
+        used += cost
+    return pool
+
+
 async def hybrid_search(
     store: FilingsStore,
     embedder: Embedder,
@@ -50,7 +69,7 @@ async def hybrid_search(
     fused = reciprocal_rank_fusion(vector, keyword)
     method = "hybrid(vector+fts)+rrf"
     if reranker is not None and fused:
-        pool = fused[:rerank_pool]
+        pool = rerank_candidates(fused, rerank_pool)
         try:
             # Cross-encoder latency depends on hardware; never let it blow the agent budget.
             scores = await asyncio.wait_for(
@@ -61,6 +80,6 @@ async def hybrid_search(
         else:
             for h, s in zip(pool, scores, strict=True):
                 h.rerank_score = round(s, 6)
-            fused = sorted(pool, key=lambda h: -(h.rerank_score or 0.0)) + fused[rerank_pool:]
+            fused = sorted(pool, key=lambda h: -(h.rerank_score or 0.0)) + fused[len(pool) :]
             method += "+rerank"
     return SearchResult(query=query, filters=filters, hits=fused[:k], method=method)

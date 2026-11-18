@@ -8,15 +8,17 @@ import {
   Star,
   type LucideIcon,
 } from "lucide-react";
-import type { ComponentType } from "react";
+import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 
-import AiChat from "@/pages/AiChat";
-import FiiDii from "@/pages/FiiDii";
-import MarketOverview from "@/pages/MarketOverview";
-import ResultsCalendar from "@/pages/ResultsCalendar";
-import SectorHeatmap from "@/pages/SectorHeatmap";
-import StockDetail from "@/pages/StockDetail";
-import Watchlist from "@/pages/Watchlist";
+// Pages are code-split: each loads on first visit (charts libs stay out of the main chunk).
+const MarketOverview = lazy(() => import("@/pages/MarketOverview"));
+const StockDetail = lazy(() => import("@/pages/StockDetail"));
+const AiChat = lazy(() => import("@/pages/AiChat"));
+const SectorHeatmap = lazy(() => import("@/pages/SectorHeatmap"));
+const FiiDii = lazy(() => import("@/pages/FiiDii"));
+const ResultsCalendar = lazy(() => import("@/pages/ResultsCalendar"));
+const Watchlist = lazy(() => import("@/pages/Watchlist"));
+export const Login = lazy(() => import("@/pages/Login"));
 
 export interface AppRoute {
   path: string;
@@ -24,7 +26,7 @@ export interface AppRoute {
   navPath: string;
   label: string;
   icon: LucideIcon;
-  element: ComponentType;
+  element: LazyExoticComponent<ComponentType>;
 }
 
 export const appRoutes: AppRoute[] = [

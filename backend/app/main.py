@@ -8,7 +8,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.agents.base import AgentDeps
-from app.api.routes import analyze, filings, health, market, stocks
+from app.alerts.bus import RedisAlertBus
+from app.api.routes import alerts, analyze, auth, filings, health, market, stocks, watchlist
 from app.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.core.metrics import MetricsMiddleware
@@ -17,7 +18,10 @@ from app.graph.builder import build_graph
 from app.graph.checkpointer import open_checkpointer
 from app.llm import openai_llm
 from app.observability import configure_tracing
+from app.repositories.users import SqlUserStore
+from app.services.digest_cache import DigestCache
 from app.services.mcp_client import get_mcp_client
+from app.services.ratelimit import RateLimiter
 from app.services.redis_client import RedisService
 from app.services.toolbox import McpToolbox
 
@@ -31,6 +35,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.engine = create_engine(settings.database_url)
         app.state.sessionmaker = create_sessionmaker(app.state.engine)
         app.state.redis = RedisService(settings.redis_url)
+        app.state.user_store = SqlUserStore(app.state.sessionmaker)
+        app.state.rate_limiter = RateLimiter(app.state.redis.client)
+        app.state.alert_bus = RedisAlertBus(
+            app.state.redis.client, settings.alerts_stream, settings.alerts_stream_maxlen
+        )
+        app.state.digest_cache = DigestCache(app.state.redis.client, settings.digest_ttl_s)
         # MCP client / toolbox connect lazily on first tool call.
         app.state.toolbox = McpToolbox(get_mcp_client(), settings.mcp_servers)
         app.state.agent_deps = AgentDeps(
@@ -70,6 +80,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(stocks.router)
     app.include_router(market.router)
     app.include_router(filings.router)
+    app.include_router(auth.router)
+    app.include_router(watchlist.router)
+    app.include_router(alerts.router)
+    app.include_router(alerts.ws_router)
     return app
 
 

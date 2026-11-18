@@ -9,10 +9,11 @@ from fastapi.responses import FileResponse, StreamingResponse
 from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel, Field
 
-from app.api.deps import get_graph, get_toolbox
-from app.api.routes.analyze import base_inputs, stream
+from app.api.deps import get_graph, get_toolbox, optional_user
+from app.api.routes.analyze import ANALYSIS_LIMIT, base_inputs, stream, uid
 from app.config import get_settings
 from app.providers.base import normalize_symbol
+from app.repositories.users import UserRecord
 from app.schemas.common import Intent
 from app.services.toolbox import Toolbox, ToolCallError
 
@@ -30,9 +31,11 @@ async def ask(
     body: AskRequest,
     request: Request,
     graph: CompiledStateGraph[Any, Any, Any, Any] = Depends(get_graph),
+    user: UserRecord | None = Depends(optional_user),
+    _limit: None = ANALYSIS_LIMIT,
 ) -> StreamingResponse:
     symbol = normalize_symbol(body.symbol)
-    inputs = base_inputs(body.question.strip())
+    inputs = base_inputs(body.question.strip(), uid(user))
     inputs.update(forced_intent=Intent.FILINGS_QA.value, forced_symbols=[symbol])
     return stream(request, graph, inputs, body.thread_id, "filings")
 

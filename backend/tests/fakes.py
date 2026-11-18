@@ -38,6 +38,14 @@ class FakeRedis:
         self.ttls[name] = ex
         return True
 
+    async def incr(self, name: str) -> int:
+        self.store[name] = str(int(self.store.get(name, 0)) + 1)
+        return int(self.store[name])
+
+    async def expire(self, name: str, seconds: int) -> bool:
+        self.ttls[name] = seconds
+        return True
+
 
 class BrokenRedis:
     async def get(self, name: str) -> Any:

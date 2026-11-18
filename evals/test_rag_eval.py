@@ -152,6 +152,7 @@ async def test_filings_rag_quality(live_mcp_deps: Any, tmp_path: Path) -> None:
         if not correct:
             misses.append({"q": item["q"], "status": f.status, "answer": answer[:300],
                            "reason": f.reason})
+    methods = [str((r["finding"].evidence.get("search") or {}).get("method", "")) for r in results]
     faithfulness, context_precision = await ragas_scores(ragas_rows)
     metrics = {
         "rag_n": len(QA),
@@ -162,6 +163,7 @@ async def test_filings_rag_quality(live_mcp_deps: Any, tmp_path: Path) -> None:
         "ragas_context_precision": context_precision,
         "ragas_judge_errors": len(RAGAS_ERRORS),
         "rag_reranker": 1 if reranker else 0,
+        "rag_rerank_applied_rate": sum(m.endswith("+rerank") for m in methods) / len(methods),
     }
     failures = record("rag", metrics, {"misses": misses})
     assert not failures, failures

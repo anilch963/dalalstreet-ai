@@ -9,15 +9,17 @@ from fastapi.responses import StreamingResponse
 from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel, Field
 
-from app.api.deps import get_graph
+from app.api.deps import get_graph, optional_user, rate_limit
 from app.graph.events import stream_analysis
 from app.models import Report
 from app.observability import RequestUsage
 from app.providers.base import normalize_index, normalize_symbol
+from app.repositories.users import UserRecord
 from app.schemas.common import Intent
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1", tags=["analysis"])
+ANALYSIS_LIMIT = Depends(rate_limit("analysis", "rate_limit_analysis_per_min"))
 
 SSE_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
 
@@ -33,10 +35,15 @@ class ChatRequest(BaseModel):
     thread_id: str | None = Field(None, max_length=100)
 
 
-def base_inputs(query: str) -> dict[str, Any]:
+def uid(user: UserRecord | None) -> str | None:
+    return str(user.id) if user else None
+
+
+def base_inputs(query: str, user_id: str | None = None) -> dict[str, Any]:
     # Explicit None so a forced value from a previous turn on the same thread is cleared.
     return {
         "query": query,
+        "user_id": user_id,
         "forced_intent": None,
         "forced_symbols": None,
         "forced_sector": None,
@@ -95,9 +102,11 @@ async def analyze_stock(
     body: AnalyzeStockRequest,
     request: Request,
     graph: CompiledStateGraph[Any, Any, Any, Any] = Depends(get_graph),
+    user: UserRecord | None = Depends(optional_user),
+    _limit: None = ANALYSIS_LIMIT,
 ) -> StreamingResponse:
     symbol = normalize_symbol(body.symbol)
-    inputs = base_inputs(body.question or f"Analyse {symbol}")
+    inputs = base_inputs(body.question or f"Analyse {symbol}", uid(user))
     inputs.update(forced_intent=Intent.STOCK_DEEP_DIVE.value, forced_symbols=[symbol])
     return stream(request, graph, inputs, body.thread_id, "stock")
 
@@ -119,8 +128,10 @@ async def analyze_sector(
     body: AnalyzeSectorRequest,
     request: Request,
     graph: CompiledStateGraph[Any, Any, Any, Any] = Depends(get_graph),
+    user: UserRecord | None = Depends(optional_user),
+    _limit: None = ANALYSIS_LIMIT,
 ) -> StreamingResponse:
-    inputs = base_inputs(body.question or f"How is the {body.sector} sector doing?")
+    inputs = base_inputs(body.question or f"How is the {body.sector} sector doing?", uid(user))
     inputs.update(forced_intent=Intent.SECTOR_ANALYSIS.value, forced_sector=body.sector)
     return stream(request, graph, inputs, body.thread_id, "sector")
 
@@ -130,12 +141,14 @@ async def analyze_index(
     body: AnalyzeIndexRequest,
     request: Request,
     graph: CompiledStateGraph[Any, Any, Any, Any] = Depends(get_graph),
+    user: UserRecord | None = Depends(optional_user),
+    _limit: None = ANALYSIS_LIMIT,
 ) -> StreamingResponse:
     try:
         normalize_index(body.index)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
-    inputs = base_inputs(body.question or f"Why did {body.index} move today?")
+    inputs = base_inputs(body.question or f"Why did {body.index} move today?", uid(user))
     inputs.update(forced_intent=Intent.INDEX_MOVE.value, forced_index=body.index)
     return stream(request, graph, inputs, body.thread_id, "index")
 
@@ -145,5 +158,8 @@ async def chat(
     body: ChatRequest,
     request: Request,
     graph: CompiledStateGraph[Any, Any, Any, Any] = Depends(get_graph),
+    user: UserRecord | None = Depends(optional_user),
+    _limit: None = ANALYSIS_LIMIT,
 ) -> StreamingResponse:
-    return stream(request, graph, base_inputs(body.message.strip()), body.thread_id, "chat")
+    inputs = base_inputs(body.message.strip(), uid(user))
+    return stream(request, graph, inputs, body.thread_id, "chat")

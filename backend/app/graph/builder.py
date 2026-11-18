@@ -17,6 +17,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Send
 
 from app.agents import (
+    alert,
     fii_dii_flow,
     filings_rag,
     fundamental,
@@ -56,6 +57,7 @@ def default_specialists() -> dict[str, AgentFn]:
         "global_macro": global_macro.run,
         "geo_risk": geo_risk.run,
         "filings_rag": filings_rag.run,
+        "alert": alert.run,
     }
 
 
@@ -113,6 +115,7 @@ def build_graph(
             "intent": state.get("intent", "general"),
             "entities": state.get("entities", {}),
             "findings": {},
+            "user_id": state.get("user_id"),
         }
         sends = [Send(agent, payload) for agent in state.get("plan", []) if agent in specs]
         return sends or "synthesizer"

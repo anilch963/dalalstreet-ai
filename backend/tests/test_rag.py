@@ -199,3 +199,22 @@ async def test_slow_reranker_falls_back_to_rrf_order(tmp_path: Path) -> None:
     )
     assert slow.method.endswith("+rerank_timeout")
     assert [h.chunk_id for h in slow.hits] == [h.chunk_id for h in plain.hits]
+
+
+def test_rerank_pool_adapts_to_chunk_length() -> None:
+    from app.rag.retrieval import rerank_candidates
+
+    def h(i: int, n: int) -> ChunkHit:
+        return ChunkHit(
+            chunk_id=i,
+            document_id=1,
+            doc_title="d",
+            symbol="X",
+            doc_type="o",
+            page_start=1,
+            page_end=1,
+            content="x" * n,
+        )
+
+    assert len(rerank_candidates([h(i, 500) for i in range(30)], 8)) == 16  # short: deep
+    assert len(rerank_candidates([h(i, 5000) for i in range(30)], 8)) == 9  # long: shallow

@@ -33,6 +33,7 @@ class AnalysisState(TypedDict, total=False):
     forced_symbols: list[str] | None
     forced_sector: str | None
     forced_index: str | None
+    user_id: str | None  # authenticated user (alerts are saved for them)
     # router / supervisor
     intent: str
     entities: dict[str, Any]
@@ -56,3 +57,4 @@ class AgentInput(TypedDict):
     intent: str
     entities: dict[str, Any]
     findings: dict[str, Any]  # only populated for agents that run after the fan-out
+    user_id: str | None
