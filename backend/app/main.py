@@ -2,17 +2,23 @@
 
 import logging
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import health
+from app.agents.base import AgentDeps
+from app.api.routes import analyze, health, stocks
 from app.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.core.metrics import MetricsMiddleware
 from app.db.session import create_engine, create_sessionmaker
+from app.graph.builder import build_graph
+from app.graph.checkpointer import open_checkpointer
+from app.llm import openai_llm
+from app.services.mcp_client import get_mcp_client
 from app.services.redis_client import RedisService
+from app.services.toolbox import McpToolbox
 
 logger = logging.getLogger(__name__)
 
@@ -20,16 +26,25 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: Settings = app.state.settings
-    app.state.engine = create_engine(settings.database_url)
-    app.state.sessionmaker = create_sessionmaker(app.state.engine)
-    app.state.redis = RedisService(settings.redis_url)
-    logger.info("startup complete", extra={"environment": settings.environment})
-    try:
-        yield
-    finally:
-        await app.state.redis.close()
-        await app.state.engine.dispose()
-        logger.info("shutdown complete")
+    async with AsyncExitStack() as stack:
+        app.state.engine = create_engine(settings.database_url)
+        app.state.sessionmaker = create_sessionmaker(app.state.engine)
+        app.state.redis = RedisService(settings.redis_url)
+        # MCP client / toolbox connect lazily on first tool call.
+        app.state.toolbox = McpToolbox(get_mcp_client(), settings.mcp_servers)
+        app.state.agent_deps = AgentDeps(
+            toolbox=app.state.toolbox, llm=openai_llm, agent_timeout_s=settings.agent_timeout_s
+        )
+        checkpointer = await open_checkpointer(settings, stack)
+        app.state.graph = build_graph(app.state.agent_deps, checkpointer)
+        logger.info("startup complete", extra={"environment": settings.environment})
+        try:
+            yield
+        finally:
+            await app.state.toolbox.aclose()
+            await app.state.redis.close()
+            await app.state.engine.dispose()
+            logger.info("shutdown complete")
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -49,7 +64,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     app.include_router(health.router)
-    # Versioned feature routers are mounted under settings.api_v1_prefix from Phase 2.
+    app.include_router(analyze.router)
+    app.include_router(stocks.router)
     return app
 
 

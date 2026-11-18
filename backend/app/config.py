@@ -55,6 +55,11 @@ class Settings(BaseSettings):
     global_ttl_s: int = 60
     global_news_ttl_s: int = 600
 
+    # --- Agents / graph ---
+    agent_timeout_s: float = 20.0
+    checkpointer: Literal["redis", "memory"] = "redis"
+    checkpoint_ttl_minutes: int = 7 * 24 * 60
+
     # --- MCP servers (SSE) ---
     mcp_host: str = "127.0.0.1"
     mcp_servers: dict[str, str] = {

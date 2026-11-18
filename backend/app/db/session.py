@@ -11,7 +11,13 @@ from sqlalchemy.ext.asyncio import (
 
 def create_engine(database_url: str) -> AsyncEngine:
     # Creating the engine does not connect; connections are opened lazily.
-    return create_async_engine(database_url, pool_pre_ping=True, pool_size=5, max_overflow=10)
+    return create_async_engine(
+        database_url,
+        pool_pre_ping=True,
+        pool_size=5,
+        max_overflow=10,
+        connect_args={"timeout": 5} if "asyncpg" in database_url else {},
+    )
 
 
 def create_sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:

@@ -1,0 +1,85 @@
+"""Graph: START -> router -> supervisor -> (Send fan-out) specialists -> synthesizer -> END.
+
+The router runs before the supervisor because the supervisor's plan is a function of
+the router's intent. Specialists are registered in SPECIALISTS; anything the plan
+table names that is not registered is skipped (recorded as a data gap).
+"""
+
+import logging
+from collections.abc import Mapping
+from typing import Any
+
+from langchain_core.runnables import RunnableConfig
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.graph.state import CompiledStateGraph
+from langgraph.types import Send
+
+from app.agents import market_data, technical
+from app.agents.base import AgentDeps, AgentFn, run_safely
+from app.agents.router import router_node
+from app.agents.supervisor import supervisor_node
+from app.agents.synthesizer import synthesizer_node
+from app.graph.state import AgentInput, AnalysisState
+
+logger = logging.getLogger(__name__)
+
+
+def default_specialists() -> dict[str, AgentFn]:
+    return {
+        "market_data": market_data.run,
+        "technical": technical.run,
+    }
+
+
+def _specialist_node(name: str, fn: AgentFn, deps: AgentDeps) -> Any:
+    async def node(inputs: AgentInput) -> dict[str, Any]:
+        finding = await run_safely(name, fn, dict(inputs), deps)
+        return {"findings": {name: finding.model_dump(mode="json")}}
+
+    node.__name__ = name
+    return node
+
+
+def build_graph(
+    deps: AgentDeps,
+    checkpointer: BaseCheckpointSaver[Any] | None = None,
+    specialists: Mapping[str, AgentFn] | None = None,
+) -> CompiledStateGraph[Any, Any, Any, Any]:
+    specs = dict(default_specialists() if specialists is None else specialists)
+
+    async def router(state: AnalysisState) -> dict[str, Any]:
+        return await router_node(dict(state), deps)
+
+    def supervisor(state: AnalysisState) -> dict[str, Any]:
+        return supervisor_node(dict(state), specs.keys())
+
+    async def synthesizer(state: AnalysisState, config: RunnableConfig) -> dict[str, Any]:
+        return await synthesizer_node(dict(state), deps, config)
+
+    def dispatch(state: AnalysisState) -> list[Send] | str:
+        payload = {
+            "query": state.get("query", ""),
+            "intent": state.get("intent", "general"),
+            "entities": state.get("entities", {}),
+            "findings": {},
+        }
+        sends = [Send(agent, payload) for agent in state.get("plan", []) if agent in specs]
+        return sends or "synthesizer"
+
+    g = StateGraph(AnalysisState)
+    g.add_node("router", router)
+    g.add_node("supervisor", supervisor)
+    for name, fn in specs.items():
+        g.add_node(name, _specialist_node(name, fn, deps))
+        g.add_edge(name, "synthesizer")
+    g.add_node("synthesizer", synthesizer)
+    g.add_edge(START, "router")
+    g.add_edge("router", "supervisor")
+    g.add_conditional_edges("supervisor", dispatch, [*specs, "synthesizer"])
+    g.add_edge("synthesizer", END)
+    return g.compile(checkpointer=checkpointer)
+
+
+def node_names(graph: CompiledStateGraph[Any, Any, Any, Any]) -> set[str]:
+    return {n for n in graph.nodes if not n.startswith("__")}

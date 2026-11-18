@@ -51,9 +51,36 @@ async def test_cached_provider_hits_cache_on_second_call() -> None:
     assert sum(1 for c in inner.calls if c[0] == "get_global") == 1
 
 
+async def test_circuit_breaker_skips_redis_after_failure() -> None:
+    class CountingBroken(BrokenRedis):
+        calls = 0
+
+        async def get(self, name: str) -> None:  # type: ignore[override]
+            CountingBroken.calls += 1
+            raise ConnectionError("down")
+
+    cache = RedisCache(CountingBroken(), cooldown_s=60)
+    assert await cache.get("a") is None
+    assert await cache.get("b") is None
+    await cache.set("c", "v", 10)
+    assert CountingBroken.calls == 1 and not cache.available
+    cache._down_until = 0  # cooldown elapsed
+    assert cache.available
+
+
 async def test_cache_fails_open_when_redis_is_down() -> None:
     inner = FakeProvider({"TCS": make_bars(5)})
     p = CachedMarketDataProvider(inner, RedisCache(BrokenRedis()))
     assert (await p.get_quote("TCS")).symbol == "TCS"
     assert (await p.get_quote("TCS")).symbol == "TCS"
-    assert len(inner.calls) == 2  # no cache, but no crash either
+    assert len(inner.calls) == 1  # Redis down: no crash, and the in-process L1 still caches
+
+
+async def test_l1_respects_ttl_and_size() -> None:
+    cache = RedisCache(BrokenRedis(), l1_size=2)
+    await cache.set("a", "1", 60)
+    await cache.set("b", "2", 60)
+    await cache.set("c", "3", 60)
+    assert await cache.get("a") is None and await cache.get("c") == "3"  # LRU evicted "a"
+    cache._l1["c"] = (0.0, "3")  # expired
+    assert await cache.get("c") is None

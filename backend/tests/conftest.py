@@ -18,6 +18,18 @@ async def _fail(_: Request) -> None:
     raise ConnectionError("unreachable")
 
 
+@pytest.fixture(autouse=True)
+def _no_real_secrets(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Unit tests must never reach OpenAI: replace any real key from .env with a dummy."""
+    from app.config import get_settings
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-not-a-real-key")
+    monkeypatch.setenv("CHECKPOINTER", "memory")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
 @pytest.fixture
 def mcp_deps() -> Iterator[Any]:
     """MCP dependency container, reset after each test so fakes never leak."""
@@ -37,6 +49,7 @@ def settings() -> Settings:
         redis_url="redis://127.0.0.1:1/0",
         openai_api_key=None,
         health_check_timeout_s=0.2,
+        checkpointer="memory",
     )
 
 

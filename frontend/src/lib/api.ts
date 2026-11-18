@@ -1,7 +1,32 @@
 /** Typed API client. Response types mirror backend Pydantic models. */
+import type { OhlcvSeries, Quote, SymbolMatch } from "@/lib/types";
 
 export const API_BASE_URL: string =
   import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, "") ?? "http://localhost:8000";
+
+const TOKEN_KEY = "dalalstreet.token";
+
+export function getToken(): string | null {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setToken(token: string | null): void {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* storage unavailable: session-only auth */
+  }
+}
+
+export function authHeaders(): Record<string, string> {
+  const t = getToken();
+  return t ? { Authorization: `Bearer ${t}` } : {};
+}
 
 export type CheckStatus = "ok" | "down";
 
@@ -25,17 +50,34 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const resp = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
+    headers: { "Content-Type": "application/json", ...authHeaders(), ...init?.headers },
   });
   if (!resp.ok) {
-    throw new ApiError(resp.status, `${init?.method ?? "GET"} ${path} failed: ${resp.status}`);
+    let detail = "";
+    try {
+      const body = await resp.json();
+      detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail ?? "");
+    } catch {
+      /* non-JSON error body */
+    }
+    throw new ApiError(
+      resp.status,
+      detail || `${init?.method ?? "GET"} ${path} failed: ${resp.status}`,
+    );
   }
+  if (resp.status === 204) return undefined as T;
   return (await resp.json()) as T;
 }
 
+const enc = encodeURIComponent;
+
 export const api = {
   health: () => request<HealthResponse>("/health"),
+  ohlcv: (symbol: string, days = 365) =>
+    request<OhlcvSeries>(`/api/v1/stocks/${enc(symbol)}/ohlcv?days=${days}`),
+  quote: (symbol: string) => request<Quote>(`/api/v1/stocks/${enc(symbol)}/quote`),
+  searchSymbols: (q: string) => request<SymbolMatch[]>(`/api/v1/symbols/search?q=${enc(q)}`),
 };
