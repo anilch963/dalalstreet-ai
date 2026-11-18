@@ -17,6 +17,7 @@ from langgraph.types import Send
 
 from app.agents import (
     fii_dii_flow,
+    filings_rag,
     fundamental,
     geo_risk,
     global_macro,
@@ -48,6 +49,7 @@ def default_specialists() -> dict[str, AgentFn]:
         "fii_dii_flow": fii_dii_flow.run,
         "global_macro": global_macro.run,
         "geo_risk": geo_risk.run,
+        "filings_rag": filings_rag.run,
     }
 
 

@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.agents.base import AgentDeps
-from app.api.routes import analyze, health, market, stocks
+from app.api.routes import analyze, filings, health, market, stocks
 from app.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.core.metrics import MetricsMiddleware
@@ -67,6 +67,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(analyze.router)
     app.include_router(stocks.router)
     app.include_router(market.router)
+    app.include_router(filings.router)
     return app
 
 

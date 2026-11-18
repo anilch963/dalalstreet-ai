@@ -1,0 +1,58 @@
+"""Hybrid retrieval: vector + keyword candidates -> reciprocal rank fusion -> rerank."""
+
+import asyncio
+
+from app.rag.embeddings import Embedder
+from app.rag.rerank import Reranker
+from app.rag.store import FilingsStore
+from app.rag.types import ChunkHit, SearchFilters, SearchResult
+
+RRF_K = 60
+
+
+def reciprocal_rank_fusion(
+    vector: list[ChunkHit], keyword: list[ChunkHit], k: int = RRF_K
+) -> list[ChunkHit]:
+    """score(d) = Σ 1/(k + rank) over the lists d appears in (ranks are 1-based)."""
+    fused: dict[int, ChunkHit] = {}
+    scores: dict[int, float] = {}
+    for kind, hits in (("vector", vector), ("keyword", keyword)):
+        for rank, h in enumerate(hits, start=1):
+            hit = fused.setdefault(h.chunk_id, h.model_copy())
+            if kind == "vector":
+                hit.vector_rank = rank
+            else:
+                hit.keyword_rank = rank
+            scores[h.chunk_id] = scores.get(h.chunk_id, 0.0) + 1.0 / (k + rank)
+    out = []
+    for cid, hit in fused.items():
+        hit.score = round(scores[cid], 6)
+        out.append(hit)
+    return sorted(out, key=lambda h: -h.score)
+
+
+async def hybrid_search(
+    store: FilingsStore,
+    embedder: Embedder,
+    query: str,
+    filters: SearchFilters,
+    k: int = 8,
+    candidates: int = 30,
+    reranker: Reranker | None = None,
+    rerank_pool: int = 20,
+) -> SearchResult:
+    [qvec] = await embedder.embed([query])
+    vector, keyword = await asyncio.gather(
+        store.vector_search(qvec, filters, candidates),
+        store.keyword_search(query, filters, candidates),
+    )
+    fused = reciprocal_rank_fusion(vector, keyword)
+    method = "hybrid(vector+fts)+rrf"
+    if reranker is not None and fused:
+        pool = fused[:rerank_pool]
+        scores = await reranker.score(query, [h.content for h in pool])
+        for h, s in zip(pool, scores, strict=True):
+            h.rerank_score = round(s, 6)
+        fused = sorted(pool, key=lambda h: -(h.rerank_score or 0.0))
+        method += "+rerank"
+    return SearchResult(query=query, filters=filters, hits=fused[:k], method=method)

@@ -18,7 +18,7 @@ from tests.agent_fakes import (
     tool_call,
 )
 
-DEEP_DIVE = [a for a in PLANS[Intent.STOCK_DEEP_DIVE] if a != "filings_rag"]
+DEEP_DIVE = list(PLANS[Intent.STOCK_DEEP_DIVE])
 
 
 def router_reply(messages: Any) -> RouterLLMOutput:
@@ -60,12 +60,12 @@ async def test_analyse_tcs_end_to_end() -> None:
     assert {a: f[a]["status"] for a in DEEP_DIVE} == dict.fromkeys(DEEP_DIVE, "ok"), {
         a: f[a].get("reason") for a in DEEP_DIVE if f[a]["status"] != "ok"
     }
-    assert f["filings_rag"]["status"] == "skipped"  # not registered in this build
     report = out["report"]
     assert report["title"] == "TCS — Stock deep dive"
     assert report["markdown"].startswith("## Summary\nTCS is in an uptrend.")
     assert "For educational purposes only. Not investment advice." in report["markdown"]
-    assert [g["agent"] for g in report["data_gaps"]] == ["filings_rag"]
+    assert report["data_gaps"] == []
+    assert any(c.get("page") == 4 for c in report["citations"])  # filings [doc, page]
     assert any(m["name"] == "rsi14" for m in report["key_metrics"])
 
 

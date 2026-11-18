@@ -5,6 +5,7 @@ import { useNavigate, useParams } from "react-router-dom";
 
 import { AgentTrace } from "@/components/AgentTrace";
 import { CandleChart } from "@/components/CandleChart";
+import { FilingsQA } from "@/components/FilingsQA";
 import { Markdown } from "@/components/Markdown";
 import { ReportView } from "@/components/ReportView";
 import { SymbolSearch } from "@/components/SymbolSearch";
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAnalysisStream } from "@/hooks/useAnalysisStream";
 import { api } from "@/lib/api";
+import { openFiling } from "@/lib/filings";
 import { cn } from "@/lib/utils";
 
 const RANGES = [
@@ -48,6 +50,7 @@ export default function StockDetail() {
   const navigate = useNavigate();
   const [days, setDays] = useState(365);
   const { run, start } = useAnalysisStream();
+  const [tab, setTab] = useState<"analysis" | "filings">("analysis");
 
   const ohlcv = useQuery({
     queryKey: ["ohlcv", symbol, days],
@@ -101,30 +104,58 @@ export default function StockDetail() {
             </CardContent>
           </Card>
 
-          <div className="grid gap-4 lg:grid-cols-[1fr_280px]">
-            <div className="flex min-w-0 flex-col gap-3">
-              <div>
-                <Button
-                  disabled={run.running}
-                  onClick={() => void start("/api/v1/analyze/stock", { symbol })}
-                >
-                  {run.running ? <Loader2 className="animate-spin" /> : <Sparkles />}
-                  {run.running ? "Analysing…" : `Run AI analysis of ${symbol}`}
-                </Button>
-              </div>
-              {run.report ? (
-                <ReportView report={run.report} />
-              ) : run.text ? (
-                <Card>
-                  <CardContent>
-                    <Markdown>{run.text}</Markdown>
-                  </CardContent>
-                </Card>
-              ) : null}
-              {run.error && <p className="text-loss text-sm">{run.error}</p>}
-            </div>
-            <AgentTrace trace={run.trace} className="h-fit" />
+          <div role="tablist" aria-label="Stock views" className="flex gap-1 border-b">
+            {(
+              [
+                ["analysis", "AI analysis"],
+                ["filings", "Filings Q&A"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                role="tab"
+                aria-selected={tab === key}
+                className={cn(
+                  "-mb-px border-b-2 px-3 py-2 text-sm",
+                  tab === key
+                    ? "border-primary font-medium"
+                    : "text-muted-foreground border-transparent hover:text-foreground",
+                )}
+                onClick={() => setTab(key)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
+
+          {tab === "filings" ? (
+            <FilingsQA key={symbol} symbol={symbol} />
+          ) : (
+            <div className="grid gap-4 lg:grid-cols-[1fr_280px]">
+              <div className="flex min-w-0 flex-col gap-3">
+                <div>
+                  <Button
+                    disabled={run.running}
+                    onClick={() => void start("/api/v1/analyze/stock", { symbol })}
+                  >
+                    {run.running ? <Loader2 className="animate-spin" /> : <Sparkles />}
+                    {run.running ? "Analysing…" : `Run AI analysis of ${symbol}`}
+                  </Button>
+                </div>
+                {run.report ? (
+                  <ReportView report={run.report} onOpenCitation={openFiling} />
+                ) : run.text ? (
+                  <Card>
+                    <CardContent>
+                      <Markdown>{run.text}</Markdown>
+                    </CardContent>
+                  </Card>
+                ) : null}
+                {run.error && <p className="text-loss text-sm">{run.error}</p>}
+              </div>
+              <AgentTrace trace={run.trace} className="h-fit" />
+            </div>
+          )}
         </>
       )}
     </div>

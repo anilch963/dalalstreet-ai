@@ -1,2 +1,17 @@
-# Filings to ingest (Phase 4)
-documents: []
+# Filings to ingest: python -m app.scripts.ingest_filings
+# Each entry: symbol, doc_type (annual_report | results | concall_transcript |
+# investor_presentation | other), title, optional fiscal_year (Indian FY) / quarter,
+# and either `path` (relative to data/filings/) or `url` (downloaded once, deduped by SHA-256).
+documents:
+  - symbol: TCS
+    doc_type: concall_transcript
+    title: TCS Q1 FY27 Earnings Call Transcript
+    fiscal_year: 2027
+    quarter: 1
+    url: "https://www.tcs.com/content/dam/tcs/investor-relations/financial-statements/2026-27/q1/Management%20Commentary/Transcript%20of%20the%20Q1%202026-27%20Earnings%20Conference%20Call%20held%20on%20Jul%209,%202026.pdf"
+  - symbol: TCS
+    doc_type: concall_transcript
+    title: TCS Q2 FY27 Earnings Call Transcript (NSE filing)
+    fiscal_year: 2027
+    quarter: 2
+    url: "https://nsearchives.nseindia.com/corporate/TCS_CORPCS_14102026155941_SEInt14102026_signed.pdf"

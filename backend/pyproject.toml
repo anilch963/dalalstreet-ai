@@ -28,7 +28,14 @@ dependencies = [
     "langchain-openai>=1.8.1",
     "langgraph-checkpoint-redis>=0.5.2",
     "pyyaml>=6.0.3",
+    "pymupdf>=2.1",
+    "pgvector>=0.5.1",
 ]
+
+[project.optional-dependencies]
+# Cross-encoder reranking (bge-reranker-base). Pulls in PyTorch (~1 GB), hence optional:
+#   uv sync --extra rerank
+rerank = ["sentence-transformers>=3.0"]
 
 [dependency-groups]
 dev = [

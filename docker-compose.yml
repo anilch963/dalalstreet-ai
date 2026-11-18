@@ -9,7 +9,9 @@ x-backend-env: &backend-env
      "technicals": "http://mcp-technicals:8102/sse",
      "flows": "http://mcp-flows:8103/sse",
      "news": "http://mcp-news:8104/sse",
-     "fundamentals": "http://mcp-fundamentals:8105/sse"}
+     "fundamentals": "http://mcp-fundamentals:8105/sse",
+     "filings": "http://mcp-filings:8106/sse"}
+  FILINGS_DIR: /data/filings
 
 # One backend image shared by api, worker and every MCP server.
 x-backend: &backend
@@ -19,6 +21,7 @@ x-backend: &backend
     - path: .env
       required: false
   environment: *backend-env
+  volumes: ["./data/filings:/data/filings"]  # filings PDFs + manifest (shared)
   restart: unless-stopped
 
 x-mcp-depends: &mcp-depends
@@ -112,6 +115,14 @@ services:
     depends_on: *mcp-depends
     healthcheck: *mcp-health
     environment: { <<: *backend-env, MCP_PORT: "8105" }
+
+  mcp-filings:
+    <<: *backend
+    command: ["python", "-m", "mcp_servers.filings"]
+    ports: ["8106:8106"]
+    depends_on: *mcp-depends
+    healthcheck: *mcp-health
+    environment: { <<: *backend-env, MCP_PORT: "8106" }
 
   frontend:
     build: ./frontend

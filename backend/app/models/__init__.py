@@ -2,6 +2,7 @@
 
 from app.db.base import Base
 from app.models.content import AlertRule, NewsItem, Report
+from app.models.filings import FilingChunk, FilingDocument
 from app.models.fundamentals import ResultsCalendarEvent
 from app.models.market import FiiDiiDaily, OhlcvDaily, QuarterlyResult
 from app.models.symbol import Symbol
@@ -12,6 +13,8 @@ __all__ = [
     "AlertRule",
     "Base",
     "FiiDiiDaily",
+    "FilingChunk",
+    "FilingDocument",
     "NewsItem",
     "OhlcvDaily",
     "QuarterlyResult",

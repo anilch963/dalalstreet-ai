@@ -32,3 +32,6 @@ Thumbs.db
 # Terraform
 .terraform/
 *.tfstate*
+
+# Local dev filings index (embeddings)
+data/filings/index/

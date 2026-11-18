@@ -223,6 +223,7 @@ def market_handlers(**overrides: Any) -> dict[str, Any]:
         ).model_dump(mode="json"),
     }
     handlers.update(phase3_handlers())
+    handlers.update(filings_handlers())
     handlers.update(overrides)
     return handlers
 
@@ -461,6 +462,7 @@ def last_human(messages: Any) -> str:
 def all_structured() -> Structured:
     """Valid structured LLM outputs for every specialist schema."""
     from app.schemas.fii_dii_flow import FlowAnalysis
+    from app.schemas.filings_rag import FilingsAnswerLLM
     from app.schemas.fundamental import FundamentalAnalysis, FundamentalReport
     from app.schemas.geo_risk import GeoRiskLLM, RegionRiskLLM
     from app.schemas.global_macro import MacroViewLLM
@@ -524,6 +526,11 @@ def all_structured() -> Structured:
             picks=[HeadlinePick(index=1, why_it_matters="x")],
             summary="Risk-off.",
         ),
+        "FilingsAnswerLLM": FilingsAnswerLLM(
+            answer_found=True,
+            answer="Management said deal wins were strong at $10 billion TCV [1]. "
+            "Pipeline remains healthy [2][9].",
+        ),
         "GeoRiskLLM": GeoRiskLLM(
             risks=[
                 RegionRiskLLM(
@@ -554,4 +561,61 @@ def agent_inputs(**entities: Any) -> dict[str, Any]:
         "query": "q",
         "intent": "stock_deep_dive",
         "entities": {"symbols": ["TCS"], "sector": "Information Technology", **entities},
+    }
+
+
+FILING_HITS = [
+    {
+        "chunk_id": 1,
+        "document_id": 7,
+        "doc_title": "TCS Q2 FY27 Earnings Call Transcript",
+        "symbol": "TCS",
+        "doc_type": "concall_transcript",
+        "fiscal_year": 2027,
+        "quarter": 2,
+        "page_start": 4,
+        "page_end": 4,
+        "is_table": False,
+        "content": "Our order book TCV for the quarter was $10 billion, with strong deal wins.",
+        "source_url": "https://tcs.test/q2.pdf",
+        "score": 0.03,
+    },
+    {
+        "chunk_id": 2,
+        "document_id": 7,
+        "doc_title": "TCS Q2 FY27 Earnings Call Transcript",
+        "symbol": "TCS",
+        "doc_type": "concall_transcript",
+        "fiscal_year": 2027,
+        "quarter": 2,
+        "page_start": 5,
+        "page_end": 6,
+        "is_table": False,
+        "content": "The pipeline remains healthy across verticals.",
+        "source_url": "https://tcs.test/q2.pdf",
+        "score": 0.02,
+    },
+]
+
+
+def filings_handlers(cache: dict[str, Any] | None = None) -> dict[str, Any]:
+    store = {} if cache is None else cache
+
+    def lookup(question: str, symbol: str | None = None) -> dict[str, Any]:
+        hit = store.get(f"{symbol}:{question}")
+        return {"hit": hit is not None, "answer": hit}
+
+    def save(question: str, answer: dict[str, Any], symbol: str | None = None) -> dict[str, Any]:
+        store[f"{symbol}:{question}"] = answer
+        return {"stored": True}
+
+    return {
+        "vector_search": lambda query, symbol=None, k=8, **kw: {
+            "query": query,
+            "filters": {"symbol": symbol},
+            "hits": FILING_HITS[:k],
+            "method": "hybrid(vector+fts)+rrf",
+        },
+        "answer_cache_lookup": lookup,
+        "answer_cache_store": save,
     }

@@ -46,6 +46,11 @@ class Deps:
         self._cache: RedisCache | None = None
         self._http: httpx.AsyncClient | None = None
         self._fundamentals: FundamentalsProvider | None = None
+        self._filings_store: Any = None
+        self._embedder: Any = None
+        self._reranker: Any = None
+        self._reranker_loaded = False
+        self._answer_cache: Any = None
 
     def cache(self) -> RedisCache:
         if self._cache is None:
@@ -68,6 +73,35 @@ class Deps:
             self._fundamentals = CachedFundamentals(YFinanceFundamentals(), self.cache())
         return self._fundamentals
 
+    def filings_store(self) -> Any:
+        if self._filings_store is None:
+            from app.rag.store import build_store
+
+            self._filings_store = build_store()
+        return self._filings_store
+
+    def embedder(self) -> Any:
+        if self._embedder is None:
+            from app.rag.embeddings import build_embedder
+
+            self._embedder = build_embedder()
+        return self._embedder
+
+    def reranker(self) -> Any:
+        if not self._reranker_loaded:
+            from app.rag.rerank import load_reranker
+
+            self._reranker = load_reranker(get_settings().reranker_model)
+            self._reranker_loaded = True
+        return self._reranker
+
+    def answer_cache(self) -> Any:
+        if self._answer_cache is None:
+            from app.rag.semantic_cache import build_answer_cache
+
+            self._answer_cache = build_answer_cache()
+        return self._answer_cache
+
     def repo(self) -> MarketRepository:
         if self._repo is None:
             engine = create_engine(get_settings().database_url)
@@ -89,6 +123,8 @@ class Deps:
             if not hasattr(self, f"_{name}"):
                 raise AttributeError(f"unknown dependency {name!r}")
             setattr(self, f"_{name}", value)
+            if name == "reranker":
+                self._reranker_loaded = True
 
     def reset(self) -> None:
         self.__init__()  # type: ignore[misc]

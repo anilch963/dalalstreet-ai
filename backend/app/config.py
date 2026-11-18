@@ -1,6 +1,7 @@
 """Application settings loaded from environment / .env via pydantic-settings."""
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import SecretStr
@@ -60,6 +61,19 @@ class Settings(BaseSettings):
     checkpointer: Literal["redis", "memory"] = "redis"
     checkpoint_ttl_minutes: int = 7 * 24 * 60
 
+    # --- Filings RAG ---
+    filings_dir: str = str(Path(__file__).resolve().parents[2] / "data" / "filings")
+    filings_store: Literal["postgres", "local"] = "postgres"
+    embedding_dimensions: int = 1536  # text-embedding-3-large shortened; HNSW limit is 2000
+    chunk_tokens: int = 800
+    chunk_overlap_tokens: int = 100
+    rag_candidates: int = 30
+    rag_top_k: int = 8
+    reranker_model: str = "BAAI/bge-reranker-base"
+    semantic_cache_ttl_s: int = 24 * 3600
+    semantic_cache_distance: float = 0.1
+    semantic_cache_embedding_model: str = "text-embedding-3-small"
+
     # --- MCP servers (SSE) ---
     mcp_host: str = "127.0.0.1"
     mcp_servers: dict[str, str] = {
@@ -68,6 +82,7 @@ class Settings(BaseSettings):
         "flows": "http://localhost:8103/sse",
         "news": "http://localhost:8104/sse",
         "fundamentals": "http://localhost:8105/sse",
+        "filings": "http://localhost:8106/sse",
     }
 
 
